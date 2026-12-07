@@ -17,6 +17,13 @@ it, so a write here moves every seat within about 50 s. Nothing else in
   world-readable through `ps`, so the blob is never in argv, hex or not.
   Its runner is injectable, so a test records the argv and stdin it WOULD
   use and the real `security` binary is never run.
+- `CredentialsFile` is the Linux implementation: Claude Code on Linux keeps
+  the same JSON in `<config dir>/.credentials.json` (mode 0600), the config
+  dir being `$CLAUDE_CONFIG_DIR`, else `~/.claude`. `write` is atomic (a
+  private temp file in the same dir, fsync, `os.replace`). Its path is
+  injectable, so a test points it at a tmp file.
+- `default_keychain()` picks the real one by platform: `SecurityCLI` on
+  macOS, `CredentialsFile` elsewhere. It builds; it runs and reads nothing.
 - `FakeKeychain` is an in-memory item; every test uses it.
 - `render_item(token)` builds the item's JSON from `ITEM_TEMPLATE`, and
   `item_fp(blob)` turns an item back into the registry's fingerprint.
@@ -36,12 +43,17 @@ or `security`'s own output (which may echo the command it was fed).
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import os
 import re
+import shlex
 import subprocess
-from collections.abc import Callable, Sequence
+import sys
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from sessiontools.account.registry import fingerprint
@@ -268,6 +280,135 @@ class SecurityCLI:
             raise KeychainError(f"write {self.describe()}: security -i exited "
                                 f"{done.returncode} or reported an error (its output "
                                 "is not shown: it may echo the command)", EXIT_WRITE)
+
+
+# --- the Linux seam: Claude Code's credentials file ------------------------------------
+
+#: Claude Code's credentials file on Linux, in its config dir.
+CREDENTIALS_NAME = ".credentials.json"
+
+
+def claude_config_dir(environ: Mapping[str, str] | None = None) -> Path:
+    """Claude Code's config dir: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.
+    ENVIRON None is the process's own, by `statusline.config_dir` (the one
+    rule this repo already uses); a given ENVIRON is read the same way, its
+    `HOME` standing for `~`."""
+    if environ is None:
+        from sessiontools.statusline import config_dir
+        return config_dir()
+    raw = environ.get("CLAUDE_CONFIG_DIR")
+    home = environ.get("HOME") or os.path.expanduser("~")
+    if raw:
+        path = Path(home + raw[1:]) if raw == "~" or raw.startswith("~/") else Path(raw)
+    else:
+        path = Path(home) / ".claude"
+    return Path(os.path.abspath(path))
+
+
+def credentials_path(environ: Mapping[str, str] | None = None) -> Path:
+    """`claude_config_dir(environ)/.credentials.json`."""
+    return claude_config_dir(environ) / CREDENTIALS_NAME
+
+
+class CredentialsFile:
+    """Claude Code's credentials on Linux: the same JSON as the Keychain
+    item, in `<config dir>/.credentials.json`, mode 0600. `path` defaults to
+    `credentials_path(environ)`, read when built.
+
+    `write` is atomic: the blob goes to a private temp file in the SAME
+    directory (mode 0600), is fsynced, then `os.replace`d over the file and
+    the directory fsynced. A symlinked file is written at its target, so the
+    link survives. No message carries the blob."""
+
+    def __init__(self, path: str | os.PathLike | None = None, *,
+                 environ: Mapping[str, str] | None = None) -> None:
+        self.path = credentials_path(environ) if path is None else Path(path)
+
+    def describe(self) -> str:
+        return f"credentials file {self.path}"
+
+    def __repr__(self) -> str:
+        return f"CredentialsFile(path={str(self.path)!r})"
+
+    def read(self) -> bytes:
+        try:
+            data = self.path.read_bytes()
+        except FileNotFoundError:
+            raise KeychainError(f"read {self.describe()}: no such item") from None
+        except IsADirectoryError:
+            raise KeychainError(f"read {self.describe()}: not a file") from None
+        except OSError as error:
+            raise KeychainError(f"read {self.describe()}: unreadable "
+                                f"({error.strerror or type(error).__name__})") from None
+        if data.endswith(b"\n"):
+            data = data[:-1]
+        if not data:
+            raise KeychainError(f"read {self.describe()}: the item is empty")
+        return data
+
+    def target(self) -> Path:
+        """Where `write` lands: the file, or a symlink's target."""
+        return Path(os.path.realpath(self.path))
+
+    def write(self, blob: bytes) -> None:
+        try:
+            data = check_item(blob)
+        except KeychainError as error:
+            raise KeychainError(f"write {self.describe()}: {error}", EXIT_WRITE) from None
+        target = self.target()
+        tmp = None
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp",
+                                       dir=target.parent)
+            try:
+                os.fchmod(fd, 0o600)
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view):]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.replace(tmp, target)
+            tmp = None
+            _fsync_dir(target.parent)
+        except OSError as error:
+            raise KeychainError(f"write {self.describe()}: failed "
+                                f"({error.strerror or type(error).__name__})",
+                                EXIT_WRITE) from None
+        finally:
+            if tmp is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+
+    def restore_line(self, backup: str | os.PathLike) -> str:
+        """The manual restore, by hand: paths only, both shell-quoted."""
+        return (f"install -m 600 {shlex.quote(os.fspath(backup))} "
+                f"{shlex.quote(str(self.target()))}")
+
+
+def _fsync_dir(directory: Path) -> None:
+    """Make a rename in DIRECTORY durable. Best effort: some filesystems
+    refuse to open a directory for fsync."""
+    try:
+        fd = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def default_keychain(platform: str | None = None,
+                     environ: Mapping[str, str] | None = None) -> Keychain:
+    """The host's real credential seam: `SecurityCLI` on macOS, else
+    `CredentialsFile`. PLATFORM defaults to `sys.platform`, read when called.
+    Builds it; runs and reads nothing."""
+    if (sys.platform if platform is None else platform) == "darwin":
+        return SecurityCLI()
+    return CredentialsFile(environ=environ)
 
 
 # --- the test seam -------------------------------------------------------------------

@@ -194,10 +194,14 @@ def cache_age_s(last_request_at: str | None, now: float | None = None) -> int | 
 
 def projects_dir(env: Mapping[str, str] | None = None) -> Path:
     """`$CLAUDE_PROJECTS_DIR` when SET (even empty: a test that isolated
-    itself stays isolated), else `~/.claude/projects`."""
+    itself stays isolated), else `$CLAUDE_CONFIG_DIR/projects`, else
+    `~/.claude/projects`."""
     env = os.environ if env is None else env
     override = env.get(PROJECTS_DIR_ENV)
-    return Path(override) if override is not None else Path.home() / ".claude" / "projects"
+    if override is not None:
+        return Path(override)
+    from sessiontools.claude_code import config_dir
+    return config_dir(env) / "projects"
 
 
 # Claude Code caps a project directory name at this many characters and

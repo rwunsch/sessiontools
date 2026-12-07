@@ -372,13 +372,15 @@ def host_route(environ: Mapping[str, str] | None = None,
                home: str | os.PathLike | None = None, *,
                keychain: kc.Keychain | None = None) -> kc.Keychain | TokenFile:
     """The host's sign-in, by the `session` setting `account.token_file`:
-    unset, the Keychain item (KEYCHAIN, else the real one); set, that file,
-    once it passes `TokenFile.check` (it exists, a private regular file of
-    ours; nothing is read). A bad value or file is exit 5. Nothing here
-    runs `security`. `use` swaps by it and `status` reads by it."""
+    unset, the Keychain item (KEYCHAIN, else the real one:
+    `keychain.default_keychain`, the `security` item on macOS and Claude
+    Code's `.credentials.json` elsewhere); set, that file, once it passes
+    `TokenFile.check` (it exists, a private regular file of ours; nothing is
+    read). A bad value or file is exit 5. Nothing here runs `security` or
+    reads the credentials file. `use` swaps by it and `status` reads by it."""
     found = token_file_setting(environ, home)
     if found is None:
-        return kc.SecurityCLI() if keychain is None else keychain
+        return kc.default_keychain(environ=environ) if keychain is None else keychain
     path, origin = found
     route = TokenFile(path, origin)
     route.check()

@@ -181,7 +181,7 @@ checks the keys against it.
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean | off | The main switch for every sound. Only `true` turns any sound on. | all five |
 | `busy.trigger` | `batch`, `landed` or `finished` | `batch` | When the busy sound plays: a tool batch still running after `delay` (`batch`), or a message waiting unread (`landed`). `finished`, the user's speech ended, is not built yet. Any other value is silent. | all five |
-| `busy.player` | `afplay` or `engine` | `afplay` | Who plays it: a detached `afplay`, or the resident sound engine. Read by the `batch` trigger only: `landed` plays with `afplay`. Any other value is silent. | all five |
+| `busy.player` | `afplay`, `engine`, `paplay`, `pw-play` or `aplay` | the platform's player: `afplay` on macOS; on Linux the first of `paplay`, `pw-play`, `aplay` on PATH (none: silent) | Who plays it: a detached run of that command, or the resident sound engine (macOS only). Read by the `batch` trigger only: `landed` plays with the platform's player. Any other value is silent. | all five |
 | `busy.auto_arm` | boolean | off | The batch trigger's switch: arm on every tool batch. Only `true` arms it. | all five |
 | `busy.file` | string (a path) | none | The sound file, absolute or under `~/`. Missing or unreadable is silent. | all five |
 | `busy.delay` | number (seconds), 0 or more | `batch`: none, so silent; `landed`, `finished`: `0` | Seconds before the sound starts. | all five |

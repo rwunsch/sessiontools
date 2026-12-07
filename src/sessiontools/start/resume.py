@@ -85,8 +85,12 @@ def recover_resume_cwd(session_id: str, home: str | None = None) -> str | None:
     honestly. `home` defaults to the user's; tests always pass their own."""
     if not session_id:
         return None
-    pattern = os.path.join(os.path.expanduser(home or "~"), ".claude", "projects", "*",
-                           f"{session_id}.jsonl")
+    if home is None:
+        from sessiontools.claude_code import config_dir
+        base = str(config_dir())     # follows CLAUDE_CONFIG_DIR, as claude does
+    else:
+        base = os.path.join(os.path.expanduser(home), ".claude")
+    pattern = os.path.join(base, "projects", "*", f"{session_id}.jsonl")
     candidates = glob.glob(pattern)
     if not candidates:
         return None

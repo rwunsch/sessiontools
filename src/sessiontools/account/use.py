@@ -408,8 +408,13 @@ def merged_item(current: bytes, token: str) -> bytes:
 
 
 def restore_line(keychain: kc.Keychain, backup: Path) -> str:
-    """The manual restore, by hand: the backup goes to `security -i` as hex
-    on stdin, as `SecurityCLI.write` does, so the token is never in argv."""
+    """The manual restore, by hand. A keychain with its own `restore_line`
+    (`CredentialsFile`, on Linux: `install -m 600 BACKUP FILE`) says it;
+    else the backup goes to `security -i` as hex on stdin, as
+    `SecurityCLI.write` does, so the token is never in argv."""
+    own = getattr(keychain, "restore_line", None)
+    if callable(own):
+        return own(backup)
     service = getattr(keychain, "service", kc.SERVICE)
     account = getattr(keychain, "account", None) or os.environ.get("USER", "$USER")
     return ("{ printf 'add-generic-password -U -s \"%s\" -a \"%s\" -X ' "

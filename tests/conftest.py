@@ -108,6 +108,16 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     # device mode refuses, exit 2, while this is set. Tests drive it with
     # --null-output, --script or --script --offline, which never open one.
     monkeypatch.setenv("SESSIONTOOLS_SOUND_NO_DEVICE", "1")
+    # Nor does a busy or stop sound reach a real Linux player: an unset
+    # `player` on Linux is the first of paplay / pw-play / aplay on PATH, so
+    # silent stand-ins go first. A test that builds its own PATH puts its own
+    # fakes there (test_busy_sound's rig).
+    mute = tmp_path_factory.mktemp("no-players")
+    for name in ("paplay", "pw-play", "aplay"):
+        stub = mute / name
+        stub.write_text("#!/bin/sh\nexit 0\n")
+        stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{mute}{os.pathsep}{os.environ.get('PATH', '')}")
     # No test runs launchctl (ST-132 do-004): `session sound engine`'s
     # `_launchctl` raises while this is set. Tests replace it with a double.
     monkeypatch.setenv("SESSIONTOOLS_SOUND_NO_LAUNCHCTL", "1")

@@ -32,6 +32,15 @@ def w(path: Path, obj) -> Path:
     return path
 
 
+
+@pytest.fixture(autouse=True)
+def _macos_player(monkeypatch):
+    """The cascade's tests expect an unset `player` to be `afplay`, the
+    macOS default; on Linux it is the first player on PATH
+    (test_busy_player.py). Pinned so they run on any host."""
+    monkeypatch.setattr(busy, "_platform", lambda: "darwin")
+
+
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))

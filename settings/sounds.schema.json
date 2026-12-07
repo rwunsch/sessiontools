@@ -19,9 +19,9 @@
           "enum": ["batch", "landed", "finished"]
         },
         "player": {
-          "description": "Who plays it. afplay (unset is afplay): a detached afplay per sound, as before. engine: the resident sound engine (one Swift AVAudioEngine process under launchd, UDP 127.0.0.1:44100); the hooks send it one OSC datagram each, with no python after the session's first arm, and the engine owns the delay, the speech guard and the stop. Not installed or not running is silent. Read by the batch trigger only: landed keeps afplay. Any other value, wrong case included, is silent in every mode.",
+          "description": "Who plays it. Unset is the platform's player: afplay on macOS; on Linux the first of paplay, pw-play, aplay on PATH, and none there is silent. afplay, paplay, pw-play, aplay: a detached run of that command per sound. engine: the resident sound engine (one Swift AVAudioEngine process under launchd, UDP 127.0.0.1:44100); the hooks send it one OSC datagram each, with no python after the session's first arm, and the engine owns the delay, the speech guard and the stop. Not installed or not running is silent. Read by the batch trigger only: landed with engine plays the platform's player. Any other value, wrong case included, is silent in every mode.",
           "type": "string",
-          "enum": ["afplay", "engine"]
+          "enum": ["afplay", "engine", "paplay", "pw-play", "aplay"]
         },
         "auto_arm": {
           "description": "The batch trigger's switch: arm on every tool batch. Only the boolean true arms it. false with a file set is silent (room for an explicit arm verb later).",

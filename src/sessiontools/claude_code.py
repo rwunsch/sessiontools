@@ -36,7 +36,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,14 +48,27 @@ IDLE_WITH_CHILDREN = "idle with children"
 IDLE = "idle"
 STATES = (BUSY, IDLE_WITH_CHILDREN, IDLE)
 
-#: Where the sidecars live. The same rule every reader already used:
-#: `SESSION_SIDECAR_DIR`, else `~/.claude/sessions`.
+#: Where the sidecars live: `SESSION_SIDECAR_DIR`, else
+#: `$CLAUDE_CONFIG_DIR/sessions`, else `~/.claude/sessions`.
 SIDECAR_DIR_ENV = "SESSION_SIDECAR_DIR"
+CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 
 
-def sidecar_dir(env: dict[str, str] | None = None) -> Path:
+def config_dir(env: Mapping[str, str] | None = None) -> Path:
+    """Claude Code's own config directory, by Claude Code's rule:
+    `$CLAUDE_CONFIG_DIR` when set and non-empty, else `~/.claude`. A
+    separate profile (`CLAUDE_CONFIG_DIR=~/.claude-x claude`) keeps its
+    sessions and projects there, so every reader must follow it."""
     env = os.environ if env is None else env
-    return Path(env.get(SIDECAR_DIR_ENV) or (Path.home() / ".claude" / "sessions"))
+    raw = env.get(CONFIG_DIR_ENV)
+    if raw:
+        return Path(os.path.expanduser(raw))
+    return Path(env.get("HOME") or Path.home()) / ".claude"
+
+
+def sidecar_dir(env: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    return Path(env.get(SIDECAR_DIR_ENV) or (config_dir(env) / "sessions"))
 
 
 @dataclass(frozen=True)

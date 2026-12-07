@@ -82,6 +82,9 @@ def test_unset_with_no_keychain_given_is_the_real_item_unrun(home, monkeypatch):
     # env handed in: that env only finds the settings layers. Pin it here so
     # the test does not lean on the runner's own $USER (ST-197).
     monkeypatch.setenv("USER", "someone")
+    # macOS: the Keychain item. Elsewhere it is Claude Code's credentials
+    # file (test_account_credfile.py); pinned so this runs on any host.
+    monkeypatch.setattr(kc.sys, "platform", "darwin")
     route = u.host_route({"HOME": str(home)})
     assert isinstance(route, kc.SecurityCLI)       # constructed; the guard proves no run
     assert route.account == "someone"

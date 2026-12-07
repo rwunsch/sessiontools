@@ -437,9 +437,16 @@ def shim_rig(tmp_path, monkeypatch, fake, sender_bin):
     r.teardown()
 
 
+@pytest.fixture
+def macos(monkeypatch):
+    """An unset `player` is `afplay` on macOS; on Linux it is the first
+    player on PATH (test_busy_player.py). Pinned so these run on any host."""
+    monkeypatch.setattr(busy, "_platform", lambda: "darwin")
+
+
 @pytest.mark.parametrize("value,player", [(None, "afplay"), ("afplay", "afplay"),
                                           ("engine", "engine")])
-def test_the_player_key(rig, value, player):
+def test_the_player_key(rig, macos, value, player):
     rig.settings(player=value)
     sound = busy.config(SID)
     assert sound is not None and sound.player == player
@@ -454,7 +461,7 @@ def test_any_other_player_is_silent_in_every_mode(rig, value):
     assert busy.config(SID) is None
 
 
-def test_unset_player_is_todays_sound_exactly(rig):
+def test_unset_player_is_todays_sound_exactly(rig, macos):
     rig.settings(player=None)
     wav = rig.wav
     assert busy.config(SID) == busy.Sound(file=wav, delay=8.0, auto_arm=True)
@@ -861,7 +868,8 @@ def test_python_send_and_the_sender_both_drive_the_do_001_engine(engine_bin, sen
 
 def test_the_schema_names_the_player():
     player = json.loads(SCHEMA.read_text())["properties"]["busy"]["properties"]["player"]
-    assert player["enum"] == ["afplay", "engine"] and player["type"] == "string"
+    assert player["enum"] == ["afplay", "engine", "paplay", "pw-play", "aplay"]
+    assert player["type"] == "string"
 
 
 def test_hooks_json_names_the_player_and_the_port():

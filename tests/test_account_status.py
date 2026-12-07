@@ -289,6 +289,7 @@ def test_host_read_false_never_builds_the_real_keychain(world, monkeypatch, caps
         raise AssertionError("SecurityCLI built with host_read false")
 
     monkeypatch.setattr(kc, "SecurityCLI", boom)
+    monkeypatch.setattr(kc, "CredentialsFile", boom)
     world.config(host_read=False)
     world.ledger({"to": "c"})
     data = world.json(keychain=None)
@@ -872,6 +873,7 @@ def test_a_token_file_host_never_builds_or_runs_security(world, monkeypatch, cap
         raise AssertionError("status built a SecurityCLI on the token-file route")
 
     monkeypatch.setattr(kc.SecurityCLI, "__init__", no_security)
+    monkeypatch.setattr(kc.CredentialsFile, "__init__", no_security)
     assert world.json(keychain=None)["host"]["name"] == "a"
     world.out = io.StringIO()
     assert world.list(keychain=None) == 0

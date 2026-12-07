@@ -150,10 +150,17 @@ TRIGGERS = frozenset({BATCH, LANDED, FINISHED})
 #: each for a `token` or `pgid`, so its list must match this one.
 UNREAD = "unread"
 SLOTS = (SOUND, UNREAD, FINISHED)
-#: `busy.player`'s values. Unset means AFPLAY.
+#: `busy.player`'s values. Unset means the platform's player
+#: (`default_player`): AFPLAY on macOS; on Linux the first of LINUX_PLAYERS
+#: on PATH, and none there is silent.
 AFPLAY = "afplay"
 ENGINE = "engine"
-PLAYERS = frozenset({AFPLAY, ENGINE})
+PAPLAY = "paplay"
+PW_PLAY = "pw-play"
+APLAY = "aplay"
+#: Linux's command-line players, in the order an unset `player` tries them.
+LINUX_PLAYERS = (PAPLAY, PW_PLAY, APLAY)
+PLAYERS = frozenset({AFPLAY, ENGINE, *LINUX_PLAYERS})
 #: The stop sound's block in the settings, and its slot dir (the OFF stamp
 #: only). NOT in SLOTS: no `clear` touches it.
 STOP = "stop"
@@ -169,13 +176,49 @@ class Sound:
     be fractional); unset, it is None for the `batch` trigger (which needs
     it) and 0 for `landed` and `finished`. `auto_arm` is the batch trigger's
     switch. `trigger` is one of TRIGGERS, `batch` when unset. `player` is one
-    of PLAYERS, `afplay` when unset; only the batch trigger reads it."""
+    of PLAYERS, `default_player()` when unset; only the batch trigger reads
+    `engine` (the others play by `player_argv`)."""
 
     file: Path
     delay: float | None
     auto_arm: bool
     trigger: str = BATCH
     player: str = AFPLAY
+
+
+# --- the player ----------------------------------------------------------------
+
+def _platform() -> str:
+    """`sys.platform`, read at call time (a test patches this)."""
+    return sys.platform
+
+
+def default_player(env: Mapping[str, str] | None = None,
+                   platform: str | None = None) -> str | None:
+    """The player an unset `player` means: AFPLAY on macOS (unchanged, not
+    looked up); elsewhere the first of LINUX_PLAYERS found on ENV's PATH
+    (os.environ's when ENV is None or has none); None when there is none,
+    which is silent."""
+    if (_platform() if platform is None else platform) == "darwin":
+        return AFPLAY
+    path = (os.environ if env is None else env).get("PATH")
+    if path is None:
+        path = os.environ.get("PATH")
+    for name in LINUX_PLAYERS:
+        if shutil.which(name, path=path):
+            return name
+    return None
+
+
+def player_argv(sound: "Sound | None" = None, env: Mapping[str, str] | None = None
+                ) -> tuple[str, ...]:
+    """The argv prefix that plays a file once for SOUND: its `player` when
+    that is a command (not ENGINE), else `default_player(env)`. Empty when
+    there is none: the caller plays nothing."""
+    name = sound.player if sound is not None and sound.player != ENGINE else None
+    if name is None:
+        name = default_player(env)
+    return (name,) if name else ()
 
 
 # --- the cascade ---------------------------------------------------------------
@@ -242,7 +285,9 @@ def _valid(merged: Mapping[str, Any], env: Mapping[str, str] | None = None) -> S
     only as the boolean true. A `trigger` that is SET must be one of
     TRIGGERS, exactly, or the whole sound is silent in every mode (a typo
     never falls back to `batch`). A `player` that is SET must be one of
-    PLAYERS, exactly, by the same rule. Unset `delay` outside `batch` is 0."""
+    PLAYERS, exactly, by the same rule. An unset `player` is
+    `default_player(env)`, and a host with none (Linux with no paplay,
+    pw-play or aplay on PATH) is silent. Unset `delay` outside `batch` is 0."""
     if merged.get("enabled") is not True:
         return None
     block = merged.get(SOUND)
@@ -251,7 +296,11 @@ def _valid(merged: Mapping[str, Any], env: Mapping[str, str] | None = None) -> S
     trigger = block.get("trigger", BATCH)
     if not isinstance(trigger, str) or trigger not in TRIGGERS:
         return None
-    player = block.get("player", AFPLAY)
+    player = block.get("player")
+    if player is None and "player" not in block:
+        player = default_player(env)
+        if player is None:
+            return None
     if not isinstance(player, str) or player not in PLAYERS:
         return None
     file = _path(block.get("file"), env)
@@ -441,9 +490,11 @@ def _tell_engine(event: str, sid: str, env: Mapping[str, str] | None) -> bool:
 
 TOKEN = "token"
 PGID = "pgid"
-#: The player: plays a file once, killable by its process group, always on
-#: macOS. Resolved on PATH, so tests put a fake one first.
-PLAYER: tuple[str, ...] = ("afplay",)
+#: The macOS player: plays a file once, killable by its process group,
+#: always on macOS. Resolved on PATH, so tests put a fake one first. Where no
+#: player is given, `play`, `wait` and the stop child use `player_argv()`,
+#: which is this on macOS and paplay / pw-play / aplay on Linux.
+PLAYER: tuple[str, ...] = (AFPLAY,)
 SRC = Path(__file__).resolve().parents[1]
 #: How the waiter is run: the caller's own interpreter, `-I`, this src/.
 WAIT_ENTRY = ("import sys; sys.path.insert(0, sys.argv[1]); "
@@ -479,15 +530,20 @@ def _unlink(path: Path) -> None:
 
 
 def play(slot: str | Path, file: str | Path, delay: float = 0.0, *,
-         claude_pid: int | None = None, player: Sequence[str] = PLAYER) -> str | None:
+         claude_pid: int | None = None, player: Sequence[str] | None = None) -> str | None:
     """Arm SLOT: after DELAY seconds (0: at once) play FILE once, unless the
     slot was stopped first. Returns the new token, or None when the slot is
     armed already (the O_EXCL race lost) or anything failed. Never raises,
     and returns at once: the wait and the sound run in a DETACHED waiter, its
     own process group, stdio on /dev/null. CLAUDE_PID, when given, is checked
     after the delay: a seat that has gone plays nothing. SLOT and its parent
-    are made 0700; the grandparent (a session dir) must exist."""
+    are made 0700; the grandparent (a session dir) must exist. PLAYER None
+    is `player_argv()`; an empty one (no player on this host) arms nothing."""
     slot = Path(slot)
+    if player is None:
+        player = player_argv()
+    if not player:
+        return None
     try:
         delay = float(delay)
         if not math.isfinite(delay) or delay < 0 or not _ensure_slot(slot):
@@ -975,7 +1031,7 @@ def _alive(pid: int) -> bool:
 
 
 def wait(slot: str | Path, token: str, delay: float, file: str | Path,
-         claude_pid: int | None = None, player: Sequence[str] = PLAYER, *,
+         claude_pid: int | None = None, player: Sequence[str] | None = None, *,
          mouth: str | Path | None = None, step: float = STEP,
          clock: Callable[[], float] = time.monotonic,
          sleep: Callable[[float], None] = time.sleep) -> int:
@@ -997,6 +1053,10 @@ def wait(slot: str | Path, token: str, delay: float, file: str | Path,
     4. ANY session's speech counts: one mouth, one pair
        of ears. MOUTH is the mouth dir, `mouth_dir()` when None."""
     slot = Path(slot)
+    if player is None:
+        player = player_argv()
+    if not player:
+        return 0                        # no player on this host: silent
     here = mouth_dir() if mouth is None else Path(mouth)
     deadline = clock() + delay
     while True:
@@ -1038,7 +1098,7 @@ def wait_main(argv: Sequence[str]) -> int:
     try:
         slot, token, delay, file, pid, *player = argv
         return wait(slot, token, float(delay), file,
-                    int(pid) if pid.isdigit() else None, tuple(player) or PLAYER)
+                    int(pid) if pid.isdigit() else None, tuple(player) or None)
     except Exception:  # noqa: BLE001 - a detached waiter has no one to tell
         return 0
 
@@ -1157,7 +1217,8 @@ def decide(event: str, sid: str, ref: str | None = None,
         pid = _seat_pid(sid, env)
         if pid is None:
             return IGNORED, "no live seat for this session (no sidecar, or its pid is gone)"
-        if play(slot, sound.file, sound.delay or 0.0, claude_pid=pid) is not None:
+        if play(slot, sound.file, sound.delay or 0.0, claude_pid=pid,
+                player=player_argv(sound, env)) is not None:
             return PLAYED, f"armed the unread slot, delay {sound.delay or 0.0:g}s"
         if (slot / TOKEN).exists():
             return IGNORED, "the unread slot is armed already: one sound per run of lines"
@@ -1223,7 +1284,8 @@ def arm(payload: Mapping[str, Any], env: Mapping[str, str]) -> str | None:
         if pid is None or write_record(slot_dir(sid, env), sound, pid, started, env) is None:
             return None
         return ENGINE if _tell_engine("arm", sid, env) else None
-    return play(slot_dir(sid, env), sound.file, sound.delay, claude_pid=pid)
+    return play(slot_dir(sid, env), sound.file, sound.delay, claude_pid=pid,
+                player=player_argv(sound, env))
 
 
 def end(payload: Mapping[str, Any], env: Mapping[str, str]) -> bool:
@@ -1304,12 +1366,16 @@ def _stamp_stop(sid: str, env: Mapping[str, str] | None, started: float) -> Path
 
 
 def stop_play(file: str | Path, *, mouth: Sequence[str] = MOUTH,
-              player: Sequence[str] = PLAYER, timeout: float = MOUTH_TIMEOUT) -> bool:
+              player: Sequence[str] | None = None, timeout: float = MOUTH_TIMEOUT) -> bool:
     """Start the stop child for FILE and return at once: its own process
     group, stdio on /dev/null, cwd `/`, this process's env (PATH, the mouth's
-    variables, HOME). True when it started. Never raises."""
+    variables, HOME). True when it started. Never raises. PLAYER None is
+    `player_argv()`; with no player on the host the child still runs, for
+    the mouth."""
     try:
-        if not mouth or not player:
+        if player is None:
+            player = player_argv()
+        if not mouth:
             return False
         argv = [sys.executable, "-I", "-c", STOP_ENTRY, str(SRC), str(file),
                 repr(float(timeout)), str(len(mouth)), *mouth, *player]
@@ -1330,7 +1396,7 @@ def _quiet_run(argv: Sequence[str], timeout: float | None = None) -> int:
 
 
 def stop_run(file: str | Path, mouth: Sequence[str] = MOUTH,
-             player: Sequence[str] = PLAYER, timeout: float = MOUTH_TIMEOUT) -> str:
+             player: Sequence[str] | None = None, timeout: float = MOUTH_TIMEOUT) -> str:
     """The stop child's work, in order. Which one played it: "mouth",
     "player", or "" (nothing: a mouth that timed out, or a player that could
     not run).
@@ -1339,8 +1405,11 @@ def stop_run(file: str | Path, mouth: Sequence[str] = MOUTH,
        queued, done. Non-zero, or it cannot be run (OSError): fall back.
        Timed out (it is killed) or killed by a signal: nothing follows, as
        it may have queued.
-    2. The fallback: `PLAYER FILE`, errors swallowed."""
+    2. The fallback: `PLAYER FILE`, errors swallowed. PLAYER None is
+       `player_argv()`; empty (no player on this host) plays nothing."""
     file = str(file)
+    if player is None:
+        player = player_argv()
     if mouth and shutil.which(mouth[0]):
         try:
             code = _quiet_run([*mouth, "play", file], timeout)
@@ -1352,6 +1421,8 @@ def stop_run(file: str | Path, mouth: Sequence[str] = MOUTH,
             return "mouth"
         if code < 0:                     # a signal ended it, not a refusal
             return ""
+    if not player:
+        return ""
     try:
         _quiet_run([*player, file])
     except Exception:  # noqa: BLE001
@@ -1366,7 +1437,7 @@ def stop_main(argv: Sequence[str]) -> int:
         file, timeout, n, *rest = argv
         count = int(n)
         mouth, player = tuple(rest[:count]), tuple(rest[count:])
-        stop_run(file, mouth or MOUTH, player or PLAYER, float(timeout))
+        stop_run(file, mouth or MOUTH, player or None, float(timeout))
     except Exception:  # noqa: BLE001 - a detached child has no one to tell
         return 0
     return 0
@@ -1385,7 +1456,7 @@ def stop_sound(payload: Mapping[str, Any], env: Mapping[str, str]) -> bool:
     file = _stamp_stop(sid, env, time.time())
     if file is None:
         return False
-    return stop_play(file)
+    return stop_play(file, player=player_argv(None, env))
 
 
 def stop_turn(payload: Mapping[str, Any], env: Mapping[str, str]) -> bool:

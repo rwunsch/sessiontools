@@ -77,6 +77,10 @@ class Rig:
         self.player = self.bin / "afplay"
         self.player.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexec sleep 30\n')
         self.player.chmod(0o755)
+        # Linux's players resolve to the same fake, ahead of the real ones in
+        # /usr/bin: an unset `player` on Linux is the first of them on PATH.
+        for name in busy.LINUX_PLAYERS:
+            (self.bin / name).symlink_to(self.player.name)
         self.short = self.bin / "short-player"
         self.short.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexit 0\n')
         self.short.chmod(0o755)
@@ -924,7 +928,10 @@ def test_the_mouth_dir_equals_sessionvoices_resolver(tmp_path, monkeypatch, env,
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     want = _sv_mouth_dir()
-    assert busy.mouth_dir(dict(os.environ)) == want
+    # Never put os.environ inside an assert: on failure pytest prints the whole
+    # environment, secrets included. Compute first, compare the result only.
+    got = busy.mouth_dir(dict(os.environ))
+    assert got == want
     assert busy.mouth_dir() == want
     assert busy.mouth_dir({"HOME": str(h), **env}) == want
 

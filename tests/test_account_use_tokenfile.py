@@ -239,6 +239,7 @@ def test_the_setting_picks_the_file_route_and_never_builds_a_security_cli(
         raise AssertionError("the file route built a SecurityCLI")
 
     monkeypatch.setattr(kc.SecurityCLI, "__init__", no_security)
+    monkeypatch.setattr(kc.CredentialsFile, "__init__", no_security)
     assert world.run(keychain=None, yes=False) == 3      # the default keychain: none built
     assert f"file:    token file {world.path}" in world.out.getvalue()
     assert "keychain: not read" in world.out.getvalue()
