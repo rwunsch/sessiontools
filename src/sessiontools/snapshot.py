@@ -38,7 +38,7 @@ a state-dir file and serves it while it is young:
 from __future__ import annotations
 
 import errno
-import fcntl
+from sessionplatform import locks as fcntl
 import json
 import math
 import os

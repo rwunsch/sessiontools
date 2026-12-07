@@ -28,7 +28,7 @@ requires-python = ">=3.11,<3.15"
 # JSON Schema and the reader checks the merged result against it. No
 # configuration library for the layering, by design; imported inside `sessiontools.settings.check_schema`,
 # so `import sessiontools` still reaches nothing outside the standard library.
-dependencies = ["PyYAML>=6", "jsonschema>=4"]
+dependencies = ["PyYAML>=6", "jsonschema>=4", "sessionplatform>=0.1.0"]
 
 # THE `session` COMMAND - settled at the cutover, when the session repo moved
 # aside: sessiontools provides it, same verbs, ported as package code.
@@ -64,3 +64,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+
+[tool.uv.sources]
+# The sibling checkout, editable, until sessionplatform is published.
+sessionplatform = { path = "../sessionplatform", editable = true }

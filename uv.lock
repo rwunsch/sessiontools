@@ -440,12 +440,26 @@ wheels = [
 ]
 
 [[package]]
+name = "sessionplatform"
+version = "0.1.0"
+source = { editable = "../sessionplatform" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
 name = "sessiontools"
 version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
     { name = "pyyaml" },
+    { name = "sessionplatform" },
 ]
 
 [package.optional-dependencies]
@@ -465,6 +479,7 @@ requires-dist = [
     { name = "cryptography", marker = "extra == 'passkey'", specifier = ">=42" },
     { name = "jsonschema", specifier = ">=4" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "sessionplatform", editable = "../sessionplatform" },
 ]
 provides-extras = ["passkey"]
 

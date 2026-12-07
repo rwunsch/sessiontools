@@ -55,7 +55,6 @@ from __future__ import annotations
 
 import codecs
 import dataclasses
-import fcntl
 import os
 import re
 import select
@@ -65,11 +64,9 @@ import stat
 import struct
 import subprocess
 import tempfile
-import termios
 import textwrap
 import threading
 import time
-import tty
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -78,6 +75,11 @@ from typing import Self
 from sessiontools import settings
 from sessiontools.account import leakscan
 from sessiontools.account import registry as reg
+
+if os.name != "nt":  # terminal control (ioctl, raw mode) is POSIX only
+    import fcntl
+    import termios
+    import tty
 
 #: The prefix every Anthropic token starts with. The backstop, the mask
 #: and the capture all key on it (the one assumption left).

@@ -67,7 +67,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import errno
-import fcntl
+from sessionplatform import locks as fcntl
 import json
 import os
 import plistlib

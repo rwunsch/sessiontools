@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import datetime
 import errno
-import fcntl
+from sessionplatform import locks as fcntl
 import math
 import os
 import signal

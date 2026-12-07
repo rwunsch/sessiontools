@@ -340,7 +340,7 @@ def _lock_held(path: Path) -> str:
     """A `pane-state watch` holds PATH's flock (the agent's, or one run by
     hand). Probed read-only: an absent file is no watcher, and nothing is
     created or written."""
-    import fcntl
+    from sessionplatform import locks as fcntl
     try:
         fd = os.open(path, os.O_RDONLY)
     except FileNotFoundError:
