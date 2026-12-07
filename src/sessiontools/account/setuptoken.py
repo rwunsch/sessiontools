@@ -1101,7 +1101,8 @@ class _Signals:
     run unwinds through its `finally`. Installed only on the main thread;
     the old handlers come back on exit."""
 
-    WATCHED = (signal.SIGWINCH, signal.SIGTERM, signal.SIGHUP)
+    # SIGWINCH and SIGHUP do not exist on Windows: watch the ones this OS has.
+    WATCHED = tuple(getattr(signal, n) for n in ("SIGWINCH", "SIGTERM", "SIGHUP") if hasattr(signal, n))
 
     def __init__(self) -> None:
         self.winch = False

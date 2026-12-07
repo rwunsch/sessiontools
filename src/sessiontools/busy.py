@@ -131,6 +131,7 @@ from pathlib import Path
 from typing import Any
 
 from sessiontools import settings
+from sessionplatform import procs
 
 TOOL = "sounds"
 SOUND = "busy"
@@ -1022,7 +1023,7 @@ def mouth_speaking(mouth: Path) -> bool:
 
 def _alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs.probe(pid)
     except PermissionError:
         return True
     except OSError:
