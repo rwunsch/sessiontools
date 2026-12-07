@@ -118,7 +118,16 @@ def private_socket(path: Path) -> None:
                             "the socket in it")
 
 
-class RoomServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+class _NoUnixStreamServer:
+    """Where socketserver has no UnixStreamServer (Windows): refuse at use,
+    not at import, so the rest of the package still loads there."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        raise SocketRefused("a room over a unix socket is not available on this platform")
+
+
+class RoomServer(socketserver.ThreadingMixIn,
+                 getattr(socketserver, "UnixStreamServer", _NoUnixStreamServer)):
     """An HTTP server on a unix socket: bound 0600 (umask 0o177, so there is
     no moment it is wider), in a 0700 directory, and answering only a peer
     whose uid is this process's own. No TCP port anywhere."""
