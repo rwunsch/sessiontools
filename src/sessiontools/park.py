@@ -80,6 +80,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from sessionplatform import maildir as _md
+
 from sessiontools import settings
 from sessiontools.claude_code import WHY_WIDTH, Session, command_words
 
@@ -834,8 +836,6 @@ def check_claim(sid: str, cwd: str | None, name: str | None = None) -> Check:
 
 #: The boxes a seat also hears. Read, never resolved.
 SUBSCRIBE_ENV = "SESSIONMAIL_SUBSCRIBE"
-#: A maildir file's info: `:2,` and its flags. `D` marks a draft.
-_INFO = re.compile(r":2,([A-Za-z]*)$")
 #: The marks a marks-file line may carry; only `read` makes mail read.
 _MARKS = ("seen", "read", "done")
 #: No header block is read past this many bytes.
@@ -968,8 +968,7 @@ def check_mail(sid: str, env: Mapping[str, str] | None = None,
             unknowns.append(f"session box or marks unreadable ({type(e).__name__})")
         mail: list[tuple[Path, str, str, str]] = []
         for p in files:
-            info = _INFO.search(p.name)
-            if info and "D" in info.group(1):
+            if "D" in _md.flags(p.name):          # a draft (its info: `:2,` or `!2,` on Windows)
                 continue
             try:
                 mail.append((p, *_headers(p)))
