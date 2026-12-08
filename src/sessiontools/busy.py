@@ -131,7 +131,11 @@ from pathlib import Path
 from typing import Any
 
 from sessiontools import settings
-from sessionplatform import procs
+try:
+    from sessionplatform import procs
+except ImportError:  # run by PATH's python3 (hooks/busy-sound) with no install: POSIX,
+    import types     # where the probe IS os.kill(pid, 0)
+    procs = types.SimpleNamespace(probe=lambda pid: os.kill(pid, 0))
 
 TOOL = "sounds"
 SOUND = "busy"
