@@ -11,6 +11,11 @@ It is macOS only, one per user, and **off until you switch it on**:
 - `session sound engine status` shows the binaries, the plist, the pid
   and the engine's answer.
 
+On Linux there is no engine: `build` and `on` refuse in one line, exit 2,
+`off` says nothing is loaded and changes nothing, and `status` reports
+`loaded False` without running launchctl. The busy sound plays through
+the Linux players instead (`paplay`, `pw-play` or `aplay`).
+
 How it behaves:
 
 - A host-wide opt-in is one line in the host layer

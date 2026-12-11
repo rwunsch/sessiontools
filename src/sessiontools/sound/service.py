@@ -97,8 +97,16 @@ SERVICE = service_file.name_of(LABEL)
 DESCRIPTION = "the busy sound's resident audio engine"
 
 
+#: Off macOS: what `build` and `on` refuse with, and what `off` and `status` say.
+MACOS_ONLY = "the sound engine is macOS only (AVAudioEngine)"
+
+
 class Refused(Exception):
     """Refused before anything changed: exit 2."""
+
+
+def _macos() -> bool:
+    return sys.platform == "darwin"
 
 
 def _env(env: Mapping[str, str] | None) -> Mapping[str, str]:
@@ -169,8 +177,8 @@ def build(dest: Path | None = None, *, force: bool = False,
     first, and only when all of them built are they renamed into place (a
     rename, so a running engine or hook never sees half a file). A failed
     build leaves DEST exactly as it was. Raises Refused."""
-    if sys.platform != "darwin":
-        raise Refused("the sound engine is macOS only (AVAudioEngine)")
+    if not _macos():
+        raise Refused(MACOS_ONLY)
     dest = bin_dir(env) if dest is None else dest
     todo = [n for n in SOURCES if force or stale(dest, n)]
     out: dict[str, dict] = {}
@@ -216,10 +224,15 @@ def _target(label: str | None = None) -> str:
 
 
 def loaded(label: str | None = None) -> bool:
+    """launchd has LABEL loaded. Off macOS never: no launchctl runs."""
+    if not _macos():
+        return False
     return _launchctl("print", _target(label)).returncode == 0
 
 
 def _pid_of(label: str | None = None) -> int | None:
+    if not _macos():
+        return None
     r = _launchctl("print", _target(label))
     if r.returncode != 0:
         return None
@@ -486,8 +499,8 @@ def cmd_build(dest: Path | None, force: bool) -> int:
 def cmd_on(dry_run: bool) -> int:
     path, port = plist_path(), sound.port()
     dest = bin_dir()
-    if sys.platform != "darwin":
-        raise Refused("the sound engine is macOS only (AVAudioEngine)")
+    if not _macos():
+        raise Refused(MACOS_ONLY)
     todo = [n for n in SOURCES if stale(dest, n)]
     old = legacy()
     holders = port_holders(port)
@@ -543,6 +556,9 @@ def cmd_on(dry_run: bool) -> int:
 
 
 def cmd_off(dry_run: bool, purge: bool) -> int:
+    if not _macos():                             # no engine was ever built or loaded here
+        _say(f"off    {MACOS_ONLY}: nothing is loaded on this host; nothing was changed")
+        return 0
     path = plist_path()
     dest = bin_dir()
     bins = [dest / n for n in SOURCES] + [_hash_file(dest, n) for n in SOURCES]
@@ -602,6 +618,8 @@ def cmd_status(as_json: bool) -> int:
          f"log    {s['log']}",
          *settings.legacy_log_pointer(LOG_NAME),  # drop after 0.3.3 (the old-log pointer)
          *_legacy_note(s["legacy"]))
+    if not _macos():
+        _say(f"note   {MACOS_ONLY}: nothing loads on this host")
     return 0
 
 
