@@ -145,7 +145,7 @@ def test_bare_held_seat_asks_the_plain_launch(tmp_path, macos, work, mints):
 
 
 def test_bare_failed_gate_asks_the_plain_launch(tmp_path, work, mints, monkeypatch):
-    monkeypatch.setattr(default_seat, "current_platform", lambda: "linux")
+    monkeypatch.setattr(default_seat, "current_platform", lambda: "win32")
     env = seat_env(tmp_path)
     spy = Spy(env, mints)
     seat, [_line] = bare(env, spy)
