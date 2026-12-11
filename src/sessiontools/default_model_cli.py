@@ -63,9 +63,9 @@ $CLAUDE_CONFIG_DIR/settings.json (else ~/.claude/settings.json), backs the
 old file up first, and reads the new one back. Fable is never pinned.
 
 To keep it pinned, run enforce on every change. On a Mac, `agent on`
-installs and loads the launchd agent that does that (opt-in: nothing turns
-it on for you), and `agent off` removes it; see `session default-model
-agent --help`. `unit` prints it for a host or a hand install: save it and
+installs and loads the launchd agent that does that (on Linux, the
+systemd user units; opt-in: nothing turns it on for you), and `agent off`
+removes it; see `session default-model agent --help`. `unit` prints it for a host or a hand install: save it and
 load it yourself. Render either from the shell whose settings it should
 guard: it carries CLAUDE_CONFIG_DIR and SESSION_STATE_DIR when they are
 set.

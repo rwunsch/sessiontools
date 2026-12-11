@@ -113,12 +113,28 @@ session default-model agent on
 - **With the pin unset,** `on` still loads the job and says, on stderr,
   that it will do nothing until `model.default` is set. Setting the pin
   later takes effect at once.
-- **Refused, exit 3, nothing changed:** a host that is not macOS, a pin
-  off the list, or no `session` found.
+- **Refused, exit 3, nothing changed:** a host with neither launchd nor
+  systemd --user, a pin off the list, or no `session` found.
 - `--dry-run` prints the plist, the service file and the launchctl steps,
   and changes nothing.
 - `session default-model agent status` reports the plist, the program it
   runs, whether it is loaded, the last exit, the log and the service file.
+
+### On Linux: `agent on`
+
+The same verbs drive systemd's user manager. `on` writes the pair `unit
+systemd` prints, named after the label:
+`~/.config/systemd/user/dev.sessionkit.tools.default-model.path` (its
+`Unit=` is the label's `.service`) and
+`dev.sessionkit.tools.default-model.service` (`Type=oneshot`, no
+`[Install]`). It runs `systemctl --user daemon-reload`, restarts the path
+unit (`disable --now`, then `enable --now`) and starts the service once,
+as launchd's `RunAtLoad` does. `on` exits 0 once the path unit is active.
+`off` disables the path unit and removes both files; `status` reads
+`systemctl --user show`, and the log is the user journal (`journalctl
+--user -u dev.sessionkit.tools.default-model.service`). A hand-installed
+`sessiontools-default-model.path` is not touched: `on` names it, so you
+can disable it and run one pinner. Exit codes are the Mac's.
 
 ### The service file
 

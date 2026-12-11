@@ -37,6 +37,17 @@ macOS, no `session`, a pin enforce would refuse); 4 tried and failed (the
 plist or the service file not written, a bootstrap refused, the job not
 loaded after it).
 
+ON LINUX the job is `unit systemd`'s pair under the label's names, through
+sessionplatform's SystemdUser: <LABEL>.path (PathChanged= per watched path,
+Unit=<LABEL>.service, WantedBy=default.target) and <LABEL>.service
+(Type=oneshot, no [Install]), both in ~/.config/systemd/user. `on` writes
+them, daemon-reloads, restarts the path unit (disable --now, enable --now)
+and starts the service once (launchd's RunAtLoad). PROOF OF ON is the path
+unit active. `off` disables the path unit and removes both files. `status`
+reads `systemctl --user show`; the log is the user journal. A hand-installed
+`sessiontools-default-model.path` is named, never touched. A host with
+neither manager refuses, exit 3.
+
 THE FENCE: while FENCE_ENV is set (tests/conftest.py sets it for every
 test), `_launchctl` refuses to run launchctl at all. Tests replace
 `_launchctl` with a double; one that forgets fails loudly instead of
@@ -60,9 +71,12 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
+from sessionplatform.services import Failed, SystemdUser, Unreachable
+from sessionplatform.services.systemd import parse_show, unit_name
+
 from sessiontools import default_model as dm
 from sessiontools import default_model_watch as dmw
-from sessiontools import service_file
+from sessiontools import service_file, service_manager
 
 #: The launchd label, imported from the renderer: never re-spelled here.
 LABEL = dmw.LABEL
@@ -81,6 +95,10 @@ DESCRIPTION = "puts the pinned default model back in Claude Code's settings.json
 KIND = "on-demand"
 #: What `dmw.launchd()`'s refusal ends with; `on` says what it did instead.
 _UNIT_REFUSED = ": no unit printed"
+#: systemd (Linux): the path unit that watches, and the oneshot service it
+#: starts, both named after the label (the service is the label's unit).
+PATH_UNIT = f"{LABEL}.path"
+SERVICE_UNIT = unit_name(LABEL)
 
 
 class Refused(Exception):
@@ -93,6 +111,23 @@ def _env(env: Mapping[str, str] | None) -> Mapping[str, str]:
 
 def _macos() -> bool:
     return sys.platform == "darwin"
+
+
+def _systemd() -> SystemdUser | None:
+    """systemd's user manager, off macOS, when this host runs one; else None."""
+    return None if _macos() else service_manager.systemd_user()
+
+
+def _manager_or_refuse() -> SystemdUser | None:
+    """None on macOS (launchd); systemd's user manager elsewhere. Refused
+    when this host has neither."""
+    if _macos():
+        return None
+    sd = _systemd()
+    if sd is None:
+        raise Refused(f"the default-model agent {service_manager.NEITHER}; "
+                      "`session default-model watch` does the same in the foreground")
+    return sd
 
 
 def _home(env: Mapping[str, str] | None = None) -> Path:
@@ -201,6 +236,9 @@ def _watched(text: str) -> int:
 
 
 def cmd_on(dry_run: bool) -> int:
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _on_systemd(sd, dry_run)
     text, note = _unit()
     path = plist_path()
     if dry_run:
@@ -241,8 +279,9 @@ def cmd_on(dry_run: bool) -> int:
 
 
 def cmd_off(dry_run: bool) -> int:
-    if not _macos():
-        raise Refused("the default-model agent is a launchd agent: macOS only")
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _off_systemd(sd, dry_run)
     path = plist_path()
     if dry_run:
         _say(f"launchd would: bootout {_target()} ({'loaded' if loaded() else 'not loaded'})",
@@ -296,8 +335,9 @@ def _service_line(sv: dict) -> str:
 
 
 def cmd_status(as_json: bool) -> int:
-    if not _macos():
-        raise Refused("the default-model agent is a launchd agent: macOS only")
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _cmd_status_systemd(sd, as_json)
     s = status()
     if as_json:
         print(json.dumps(s, indent=1))
@@ -305,6 +345,138 @@ def cmd_status(as_json: bool) -> int:
     _say(f"plist  {s['plist']} ({'present' if s['plist_present'] else 'absent'})",
          *([f"runs   {' '.join(s['program'])}"] if s["program"] else []),
          f"loaded {s['loaded']}" + (f", pid {s['pid']}" if s["pid"] else ""),
+         *([f"last exit {s['last_exit']}"] if s["last_exit"] is not None else []),
+         f"log    {s['log']}",
+         _service_line(s["service"]))
+    return dm.OK
+
+
+# --- systemd (Linux) ------------------------------------------------------------------
+
+def _units_systemd() -> tuple[list[tuple[str, str]], str | None]:
+    """`unit systemd`'s two files under the label's names, and its note."""
+    try:
+        return dmw.systemd_units(path_unit=PATH_UNIT, service_unit=SERVICE_UNIT)
+    except dmw.Refused as e:
+        raise Refused(f"{str(e).removesuffix(_UNIT_REFUSED)}; nothing was changed") from None
+
+
+def _path_props(sd: SystemdUser) -> dict[str, str]:
+    """`systemctl --user show` of the path unit: {} when it says nothing."""
+    ran = sd.systemctl("show", "-p", "LoadState,ActiveState,SubState,UnitFileState",
+                       "--", PATH_UNIT)
+    if ran.rc != 0:
+        raise Failed(ran.words)
+    blocks = parse_show(ran.out)
+    return blocks[0] if blocks else {}
+
+
+def _path_active(sd: SystemdUser) -> bool:
+    return _path_props(sd).get("ActiveState") == "active"
+
+
+def _on_systemd(sd: SystemdUser, dry_run: bool) -> int:
+    """`on` as a systemd path unit and its oneshot service: write both,
+    daemon-reload, restart the path unit (disable --now, enable --now), and
+    run the service once, as RunAtLoad does. PROOF OF ON: the path unit is
+    active."""
+    files, note = _units_systemd()
+    folder = sd.unit_dir(_home())
+    if dry_run:
+        for name, text in files:
+            _say(f"unit   would write {folder / name}:", text.rstrip())
+        _say(*service_file.declare(service_record(True), dry_run=True)[0],
+             f"systemd would: daemon-reload, disable --now {PATH_UNIT}, enable --now "
+             f"{PATH_UNIT}, then start {SERVICE_UNIT}",
+             "dry run: nothing was written, and no systemctl verb that changes anything ran")
+        if note:
+            print(note, file=sys.stderr)
+        return dm.OK
+    for name, text in files:
+        target = folder / name
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            service_file.replace_bytes(target, text.encode())
+        except OSError as e:
+            _say(f"unit   could not write {target}: {e.strerror or e}; nothing was loaded")
+            return dm.FAILED
+        _say(f"unit   {target}")
+    sd.systemctl("daemon-reload")
+    lines, declared = service_file.declare(service_record(True), dry_run=False)
+    _say(*lines)                                 # a failed write: the act goes on, exit 4
+    sd.systemctl("disable", "--now", PATH_UNIT)
+    r = sd.systemctl("enable", "--now", PATH_UNIT)
+    if r.rc != 0:
+        _say(f"systemd: enable --now {PATH_UNIT} failed ({r.rc}): {r.out.strip()}")
+        return dm.FAILED
+    r = sd.load(LABEL, _home())
+    if r.rc != 0:
+        _say(f"systemd: start {SERVICE_UNIT} failed ({r.rc}): {r.out.strip()}; "
+             f"see {sd.log_hint(LABEL)}")
+        return dm.FAILED
+    if not _path_active(sd):
+        _say(f"systemd: enable --now exited 0, but {PATH_UNIT} is not active; "
+             f"see journalctl --user -u {PATH_UNIT}")
+        return dm.FAILED
+    _say(f"on     {LABEL}: {PATH_UNIT} active (on demand: runs enforce on each change of "
+         f"its {len(dmw.watched_paths())} watched paths)")
+    if (folder / dmw.SYSTEMD_PATH_UNIT).exists():
+        _say(f"note   a hand-installed {dmw.SYSTEMD_PATH_UNIT} is there too: "
+             f"`systemctl --user disable --now {dmw.SYSTEMD_PATH_UNIT}` leaves one pinner")
+    if note:
+        print(note, file=sys.stderr)
+    return dm.OK if declared else dm.FAILED
+
+
+def _off_systemd(sd: SystemdUser, dry_run: bool) -> int:
+    folder = sd.unit_dir(_home())
+    paths = [folder / PATH_UNIT, folder / SERVICE_UNIT]
+    active = _path_active(sd)
+    if dry_run:
+        _say(f"systemd would: disable --now {PATH_UNIT} ({'active' if active else 'not active'})",
+             *[f"unit   would remove {p} ({'present' if p.exists() else 'absent'})"
+               for p in paths],
+             *service_file.declare(service_record(False), dry_run=True)[0],
+             "dry run: nothing was removed or written, and no systemctl verb that changes "
+             "anything ran")
+        return dm.OK
+    there = active or any(p.exists() for p in paths)
+    if there:
+        sd.systemctl("disable", "--now", PATH_UNIT)
+        for p in paths:
+            with contextlib.suppress(FileNotFoundError):
+                p.unlink()
+        sd.systemctl("daemon-reload")
+    _say(f"off    {LABEL} ({'disabled' if active else 'was not active'}); units removed: "
+         f"{', '.join(str(p) for p in paths)}")
+    lines, declared = service_file.declare(service_record(False), dry_run=False)
+    _say(*lines)
+    return dm.OK if declared else dm.FAILED
+
+
+def _status_systemd(sd: SystemdUser) -> dict:
+    folder = sd.unit_dir(_home())
+    path_unit, service_unit = folder / PATH_UNIT, folder / SERVICE_UNIT
+    job = sd.job(LABEL, _home())
+    got = sd.printed(LABEL)
+    return {"label": LABEL, "manager": "systemd",
+            "path_unit": str(path_unit), "path_unit_present": path_unit.exists(),
+            "service_unit": str(service_unit), "service_unit_present": service_unit.exists(),
+            "program": job.get("ProgramArguments") if job else None,
+            "active": _path_active(sd),
+            "last_exit": got.exit_code if got is not None else None,
+            "log": sd.log_hint(LABEL), "service": _service()}
+
+
+def _cmd_status_systemd(sd: SystemdUser, as_json: bool) -> int:
+    s = _status_systemd(sd)
+    if as_json:
+        print(json.dumps(s, indent=1))
+        return dm.OK
+    _say(f"unit   {s['path_unit']} ({'present' if s['path_unit_present'] else 'absent'})",
+         f"unit   {s['service_unit']} ({'present' if s['service_unit_present'] else 'absent'})",
+         *([f"runs   {' '.join(s['program'])}"] if s["program"] else []),
+         f"active {s['active']}",
          *([f"last exit {s['last_exit']}"] if s["last_exit"] is not None else []),
          f"log    {s['log']}",
          _service_line(s["service"]))
@@ -327,9 +499,14 @@ list` reads; --dry-run prints it and writes nothing. If that write fails,
 the job is still loaded (or booted out) as asked, and the verb prints
   {service_file.COULD_NOT_WRITE.format(path="PATH", reason="REASON")}
 then exits 4: run it again.
-Exit codes: 0 done; 2 usage; 3 refused, nothing changed (not macOS, no
-session found, a pin enforce would refuse); 4 a plist or service-file
-write or a launchctl load failed."""
+On Linux the job is a systemd user pair in ~/.config/systemd/user,
+{PATH_UNIT} and {SERVICE_UNIT} (`unit systemd`'s text under
+the label's names): `on` writes them, enables the path unit and runs the
+service once; `off` disables and removes them; `status` reads systemctl.
+Exit codes: 0 done; 2 usage; 3 refused, nothing changed (neither launchd
+nor systemd --user, no session found, a pin enforce would refuse); 4 a
+plist or service-file write or a launchctl load failed (on Linux, a unit
+write or a systemctl call)."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -361,3 +538,14 @@ def main(argv: list[str]) -> int:
     except Refused as e:
         print(f"{PROG} {a.verb}: refused: {e}", file=sys.stderr)
         return dm.REFUSED
+    except Unreachable as e:                     # systemd only: no user bus from this shell
+        print(f"{PROG} {a.verb}: {SystemdUser().unreachable_words(_one_line(e))}",
+              file=sys.stderr)
+        return dm.FAILED
+    except Failed as e:
+        print(f"{PROG} {a.verb}: systemctl failed: {_one_line(e)}", file=sys.stderr)
+        return dm.FAILED
+
+
+def _one_line(e: Exception) -> str:
+    return " ".join(str(e).split())

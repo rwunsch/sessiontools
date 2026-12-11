@@ -283,29 +283,39 @@ def _sd_word(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def systemd(environ: Mapping[str, str] | None = None) -> tuple[str, str | None]:
-    """(both systemd user units, each under a `# file: NAME` line, a note
-    or None). Raises Refused."""
+def systemd_units(environ: Mapping[str, str] | None = None, *,
+                  path_unit: str = SYSTEMD_PATH_UNIT,
+                  service_unit: str = SYSTEMD_SERVICE_UNIT,
+                  ) -> tuple[list[tuple[str, str]], str | None]:
+    """([(name, text)] for the path unit then the service unit, a note or
+    None). PATH_UNIT and SERVICE_UNIT name the files (the path unit's Unit=
+    is SERVICE_UNIT): `unit systemd` prints the default pair, the agent
+    writes the label's. Raises Refused."""
     program, note = _preflight(environ)
-    path_unit = [f"# file: {SYSTEMD_PATH_UNIT}",
-                 "[Unit]",
-                 "Description=Put the pinned default model back in Claude Code's settings.json",
-                 "",
-                 "[Path]",
-                 *[f"PathChanged={_sd(str(p))}" for p in watched_paths(environ)],
-                 f"Unit={SYSTEMD_SERVICE_UNIT}",
-                 "",
-                 "[Install]",
-                 "WantedBy=default.target"]
-    service = [f"# file: {SYSTEMD_SERVICE_UNIT}",
-               "[Unit]",
+    path = ["[Unit]",
+            "Description=Put the pinned default model back in Claude Code's settings.json",
+            "",
+            "[Path]",
+            *[f"PathChanged={_sd(str(p))}" for p in watched_paths(environ)],
+            f"Unit={service_unit}",
+            "",
+            "[Install]",
+            "WantedBy=default.target"]
+    service = ["[Unit]",
                "Description=One pass of session default-model enforce",
                "",
                "[Service]",
                "Type=oneshot",
                *[f"Environment={_sd_word(f'{k}={v}')}" for k, v in rendered_env(environ).items()],
                f"ExecStart={_sd_word(str(program))} default-model enforce"]
-    return "\n".join(path_unit) + "\n\n" + "\n".join(service) + "\n", note
+    return [(path_unit, "\n".join(path) + "\n"), (service_unit, "\n".join(service) + "\n")], note
+
+
+def systemd(environ: Mapping[str, str] | None = None) -> tuple[str, str | None]:
+    """(both systemd user units, each under a `# file: NAME` line, a note
+    or None). Raises Refused."""
+    files, note = systemd_units(environ)
+    return "\n".join(f"# file: {name}\n{text}" for name, text in files), note
 
 
 def unit(kind: str, environ: Mapping[str, str] | None = None) -> tuple[str, str | None]:

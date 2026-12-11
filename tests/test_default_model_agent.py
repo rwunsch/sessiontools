@@ -338,19 +338,24 @@ def test_a_failed_plist_write_is_exit_4_and_loads_nothing(fence, capsys):
 
 @pytest.mark.parametrize("verb", [["on"], ["on", "--dry-run"], ["off"], ["off", "--dry-run"],
                                   ["status"]])
-def test_refused_off_macos_exit_3_with_nothing_written(fence, capsys, monkeypatch, verb):
+def test_refused_with_neither_manager_exit_3_with_nothing_written(fence, capsys, monkeypatch,
+                                                                  verb):
+    """Off macOS the job is a systemd pair (test_default_model_agent_systemd.py);
+    with no systemd --user either, every verb refuses."""
     monkeypatch.setattr(agent, "_macos", lambda: False)
+    monkeypatch.setattr(agent, "_systemd", lambda: None)
     rc, out, err = run(verb, capsys)
     assert rc == dm.REFUSED == 3
-    assert "macOS only" in err and out == ""
+    assert "launchd (macOS) or systemd --user (Linux)" in err and out == ""
     assert nothing_written()
     assert fence["calls"] == []
 
 
-def test_on_off_macos_names_the_linux_route(fence, capsys, monkeypatch):
+def test_neither_manager_names_the_foreground_route(fence, capsys, monkeypatch):
     monkeypatch.setattr(agent, "_macos", lambda: False)
+    monkeypatch.setattr(agent, "_systemd", lambda: None)
     _, _, err = run(["on"], capsys)
-    assert "`session default-model unit systemd` prints the units" in err
+    assert "`session default-model watch` does the same in the foreground" in err
 
 
 @pytest.mark.parametrize("bad", ["fable", "not-a-model"])
