@@ -219,16 +219,16 @@ def test_named_seat_word_unboxed_on_a_free_seat(tmp_path, macos, work):
                     "this session may not hear Delta messages or calls")
 
 
-def test_named_seat_word_on_linux_takes_the_claim(tmp_path, work, monkeypatch):
-    """N1 (B) condition 2: on Linux the claim is taken all the same, so no
-    second holder appears once sessionmail SM-932 lands."""
-    monkeypatch.setattr(default_seat, "current_platform", lambda: "linux")
+def test_named_seat_word_on_windows_takes_the_claim(tmp_path, work, monkeypatch):
+    """N1 (B) condition 2: where the seat cannot hear yet (Windows), the claim is
+    taken all the same, so no second holder appears once sessionmail can."""
+    monkeypatch.setattr(default_seat, "current_platform", lambda: "win32")
     env = seat_env(tmp_path)
     seat, [line] = named(env, SEAT)
     assert seat.launch.agent.name == SEAT and claim_of(env)["pid"] == os.getpid()
     assert line == (f"this session is {SEAT} and holds the default seat, but cannot hear "
-                    f"yet: the default seat {SEAT} is macOS-only for now: sessionmail cannot "
-                    f"yet read Linux start times, {HEAR}")
+                    f"yet: the default seat {SEAT} is macOS and Linux only for now: "
+                    f"sessionmail cannot yet read Windows start times, {HEAR}")
     assert not (tmp_path / "stubs" / "message.calls").exists()
 
 
@@ -240,7 +240,7 @@ def test_spawner_named_seat_word_with_a_failed_gate_launches_named(tmp_path, mac
     assert said == [HOLDS_NO_BOX]
 
 
-@pytest.mark.parametrize("gate", ["NO_BOX", "UNBOXED", "LINUX"])
+@pytest.mark.parametrize("gate", ["NO_BOX", "UNBOXED", "PLATFORM"])
 @pytest.mark.parametrize("source", ["claim", "sidecar"])
 def test_named_seat_word_with_a_failed_gate_still_meets_the_holder(tmp_path, work, monkeypatch,
                                                                    gate, source):
@@ -248,9 +248,9 @@ def test_named_seat_word_with_a_failed_gate_still_meets_the_holder(tmp_path, wor
     (no lock file, no claim, no holders/), and ONE line prints, the holder's:
     a hand launch exits 3 with the door's line; `-n` starts plain with HELD;
     the flag starts beside with the override line (N2)."""
-    platform = "linux" if gate == "LINUX" else "darwin"
+    platform = "win32" if gate == "PLATFORM" else "darwin"
     monkeypatch.setattr(default_seat, "current_platform", lambda: platform)
-    box = {"NO_BOX": 2, "UNBOXED": 97, "LINUX": 0}[gate]
+    box = {"NO_BOX": 2, "UNBOXED": 97, "PLATFORM": 0}[gate]
     env = seat_env(tmp_path, box=box, stderr=NO_BOX_STDERR if box == 2 else "")
     if source == "claim":
         # holders/ exists here (the claim is in it): the claim is untouched

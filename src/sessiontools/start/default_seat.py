@@ -194,12 +194,14 @@ SEAT_LOCK_WAIT_S = holders.LOCK_WAIT_S
 
 #: What a session that does not hold the seat loses: phone's own wording.
 WILL_NOT_HEAR = "so this session will NOT hear Delta messages or calls"
-#: Why the seat is macOS-only for now, in the LINUX lines.
-NO_LINUX_YET = "sessionmail cannot yet read Linux start times"
+#: Why the seat cannot hear on this platform yet, in the PLATFORM lines.
+NO_PLATFORM_YET = "sessionmail cannot yet read Windows start times"
+#: Where the seat can hear, as the PLATFORM lines say it.
+HEARING_WHERE = "macOS and Linux only"
 
-#: The platform the seat can hear on, until sessionmail can read Linux
-#: start times.
-HEARING_PLATFORM = "darwin"
+#: The platforms the seat can hear on: sessionmail reads process start times
+#: there (macOS by sysctl, Linux by /proc). Not Windows yet.
+HEARING_PLATFORMS = ("darwin", "linux")
 
 #: A claim's `via`: how the launch that wrote it came to hold the seat. It
 #: is for the reader only; nothing decides on it but the no-id wording.
@@ -266,8 +268,8 @@ def gate(seat: str, environ: Mapping[str, str] | None = None,
     """The gates in order: the platform, then the box. The first that fails
     decides; nothing after it runs."""
     platform = current_platform() if platform is None else platform
-    if platform != HEARING_PLATFORM:
-        return Gate(False, "LINUX")
+    if not platform.startswith(HEARING_PLATFORMS):
+        return Gate(False, "PLATFORM")
     return box_gate(seat, environ, run=run)
 
 
@@ -393,10 +395,10 @@ def unsure_line(seat: str, why: str) -> str:
 
 
 def gate_line(seat: str, failed: Gate) -> str:
-    """The bare line for a failed gate: `LINUX`, `NO_BOX` or `UNBOXED`."""
-    if failed.failed == "LINUX":
-        return (f"starting plain: the default seat {seat} is macOS-only for now: "
-                f"{NO_LINUX_YET}, {WILL_NOT_HEAR}")
+    """The bare line for a failed gate: `PLATFORM`, `NO_BOX` or `UNBOXED`."""
+    if failed.failed == "PLATFORM":
+        return (f"starting plain: the default seat {seat} is {HEARING_WHERE} for now: "
+                f"{NO_PLATFORM_YET}, {WILL_NOT_HEAR}")
     if failed.failed == "NO_BOX":
         return (f"starting plain: box {seat} is missing, {WILL_NOT_HEAR}; "
                 f"repair: message setup --box {seat}")
@@ -434,9 +436,9 @@ def named_gate_line(seat: str, failed: Gate, holds: bool) -> str:
                 "may not hear Delta messages or calls")
     head = (f"this session is {seat} and holds the default seat, but cannot hear yet"
             if holds else f"this session is {seat}")
-    if failed.failed == "LINUX":
-        return (f"{head}: the default seat {seat} is macOS-only for now: "
-                f"{NO_LINUX_YET}, {WILL_NOT_HEAR}")
+    if failed.failed == "PLATFORM":
+        return (f"{head}: the default seat {seat} is {HEARING_WHERE} for now: "
+                f"{NO_PLATFORM_YET}, {WILL_NOT_HEAR}")
     return f"{head}: box {seat} is missing, {WILL_NOT_HEAR}; repair: message setup --box {seat}"
 
 

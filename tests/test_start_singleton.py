@@ -568,15 +568,25 @@ def test_box_check_timeout_is_unboxed():
         False, "UNBOXED", "`message box path` took over 5s")
 
 
-def test_linux_starts_plain_with_the_macos_only_line(tmp_path, work, monkeypatch, capsys):
-    """Unit, live and dry run: the platform gate comes first, so the box is
-    never asked and the state dir never written."""
-    assert default_seat.gate(SEAT, {}, platform="linux") == default_seat.Gate(False, "LINUX")
-    monkeypatch.setattr(default_seat, "current_platform", lambda: "linux")
+def test_linux_hears_the_platform_gate_passes_to_the_box(tmp_path, work, monkeypatch):
+    """Linux: sessionmail reads Linux start times (procStart from /proc), so the
+    platform gate passes and the box decides, as on a Mac."""
+    ok = default_seat.Gate(True)
+    run = lambda *a, **kw: subprocess.CompletedProcess(a, 0, "/box\n", "")  # noqa: E731
+    assert default_seat.gate(SEAT, {}, platform="linux", run=run) == default_seat.box_gate(
+        SEAT, {}, run=run)
+    assert default_seat.gate(SEAT, {}, platform="linux", run=run).ok == ok.ok
+
+
+def test_windows_starts_plain_with_the_platform_line(tmp_path, work, monkeypatch, capsys):
+    """Unit, live and dry run: on Windows the platform gate comes first, so the
+    box is never asked and the state dir never written."""
+    assert default_seat.gate(SEAT, {}, platform="win32") == default_seat.Gate(False, "PLATFORM")
+    monkeypatch.setattr(default_seat, "current_platform", lambda: "win32")
     env = seat_env(tmp_path)
     launch, _minted, _line, said = bare(env)
-    expected = (f"starting plain: the default seat {SEAT} is macOS-only for now: "
-                f"sessionmail cannot yet read Linux start times, {HEAR}")
+    expected = (f"starting plain: the default seat {SEAT} is macOS and Linux only for now: "
+                f"sessionmail cannot yet read Windows start times, {HEAR}")
     assert launch.agent.name == "" and said == [expected]
     for name, value in env.items():
         monkeypatch.setenv(name, value)

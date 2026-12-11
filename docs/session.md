@@ -327,8 +327,8 @@ it.
 - **Cannot hear:** the start runs plain and its one line says why. A
   bare start never takes the seat when it could not hear:
   - box `claude` is missing, and the line names the repair;
-  - not macOS: the default seat is macOS-only for now, because sessionmail
-    cannot yet read Linux start times;
+  - Windows: the default seat is macOS and Linux only for now, because
+    sessionmail cannot yet read Windows start times;
   - the box or the holder could not be checked.
 - The repair for a missing box:
 
