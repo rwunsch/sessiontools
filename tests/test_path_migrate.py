@@ -338,6 +338,21 @@ def test_on_darwin_every_label_is_probed(tmp_path, monkeypatch):
                                        "sound engine", "pane-state watch"}
 
 
+def test_on_linux_the_agents_systemd_units_are_probed(tmp_path, monkeypatch):
+    """`agent on` on Linux installs systemd units under the labels: the
+    pane-state service and the default-model path unit are asked about,
+    beside the hand-install path unit, and launchctl is never run."""
+    seen = []
+    monkeypatch.setattr(migrate, "_platform", lambda: "linux")
+    monkeypatch.setattr(migrate, "_run", lambda argv: seen.append(argv) or
+                        Ran(0 if argv[-1] == "dev.sessionkit.tools.pane-state.service" else 3))
+    found = {a.unit: a.state for a in migrate.agents(env_for(tmp_path))}
+    assert all(argv[0] == "systemctl" for argv in seen)
+    assert found["systemd dev.sessionkit.tools.pane-state.service"] == migrate.LOADED
+    assert found["systemd dev.sessionkit.tools.default-model.path"] == migrate.NOT_LOADED
+    assert found["systemd sessiontools-default-model.path"] == migrate.NOT_LOADED
+
+
 def test_a_held_pane_state_lock_reads_loaded(tmp_path):
     env = env_for(tmp_path)
     lock = pane_state.lock_path(env)

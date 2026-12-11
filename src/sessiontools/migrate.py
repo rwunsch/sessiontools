@@ -372,8 +372,12 @@ def agents(env: Mapping[str, str]) -> list[Agent]:
             out.append(Agent(name, f"launchd {label}", state,
                              "" if darwin else "no launchd on this host"))
     if not darwin:
-        out.append(Agent("default-model watch", f"systemd {default_model_watch.SYSTEMD_PATH_UNIT}",
-                         _systemd(default_model_watch.SYSTEMD_PATH_UNIT)))
+        # `agent on` on Linux: systemd units named after the labels; and the
+        # default-model pair a user installed by hand from `unit systemd`.
+        for name, unit in (("pane-state agent", f"{pane_state_agent.LABEL}.service"),
+                           ("default-model watch", f"{default_model_watch.LABEL}.path"),
+                           ("default-model watch", default_model_watch.SYSTEMD_PATH_UNIT)):
+            out.append(Agent(name, f"systemd {unit}", _systemd(unit)))
     lock = pane_state.lock_path(env)
     out.append(Agent("pane-state watch", f"lock {lock}", _lock_held(lock)))
     return out

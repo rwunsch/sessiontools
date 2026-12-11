@@ -83,7 +83,8 @@ card's log.
   ```
 
 - Stop each agent the receipt shows `loaded`:
-  - **`pane-state agent`, macOS only:**
+  - **`pane-state agent`** (launchd on macOS, the systemd unit
+    `dev.sessionkit.tools.pane-state.service` on Linux):
 
     ```sh
     session pane-state agent off
@@ -101,9 +102,12 @@ card's log.
     launchctl bootout gui/$(id -u)/dev.sessionkit.tools.default-model
     ```
 
-  - **`default-model watch`, Linux (systemd):**
+  - **`default-model watch`, Linux (systemd):** the unit the receipt
+    names, `dev.sessionkit.tools.default-model.path` (from `agent on`) or
+    `sessiontools-default-model.path` (installed by hand):
 
     ```sh
+    systemctl --user stop dev.sessionkit.tools.default-model.path
     systemctl --user stop sessiontools-default-model.path
     ```
 
@@ -131,7 +135,7 @@ card's log.
   ```
 
 - Start again each agent you stopped:
-  - **`pane-state agent`, macOS only:**
+  - **`pane-state agent`** (macOS or Linux):
 
     ```sh
     session pane-state agent on
@@ -152,6 +156,7 @@ card's log.
   - **`default-model watch`, Linux (systemd):**
 
     ```sh
+    systemctl --user start dev.sessionkit.tools.default-model.path
     systemctl --user start sessiontools-default-model.path
     ```
 
