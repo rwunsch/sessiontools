@@ -251,10 +251,13 @@ def assert_nothing_changed(fence):
     assert not settings.services_dir().exists()            # no service file, no folder
 
 
-def test_on_refuses_off_macos(fence, capsys, monkeypatch):
+def test_on_refuses_with_neither_launchd_nor_systemd(fence, capsys, monkeypatch):
+    """Off macOS the job is a systemd unit (test_pane_state_agent_systemd.py);
+    with no systemd --user either, `on` refuses."""
     monkeypatch.setattr(agent, "_macos", lambda: False)
+    monkeypatch.setattr(agent, "_systemd", lambda: None)
     rc, _, err = run(["on"], capsys)
-    assert rc == 2 and "macOS only" in err
+    assert rc == 2 and "launchd (macOS) or systemd --user (Linux)" in err
     assert_nothing_changed(fence)
 
 

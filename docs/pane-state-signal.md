@@ -100,9 +100,20 @@ In `~/.sessionkit/tools/settings/session.json` (template and host layers):
 ## `session pane-state agent on|off|status`
 
 The publisher runs as a per-user launchd agent,
-`dev.sessionkit.tools.pane-state`. It is macOS only. Its label lives in
+`dev.sessionkit.tools.pane-state`. Its label lives in
 one constant in the code; `session pane-state agent status --json`
 prints it as `label`, and `agent --help` names it.
+
+**On Linux** the same job is a systemd user unit,
+`~/.config/systemd/user/dev.sessionkit.tools.pane-state.service`
+(`Restart=always`, `RestartSec=30`, `WantedBy=default.target`, the same
+log and PATH). `on` writes it and runs `systemctl --user enable --now`
+after stopping the old job, then proves it the same way (the lock names
+the unit's MainPID). `off` runs `systemctl --user disable --now` and
+removes the unit. `status` reads `systemctl --user show`, and its
+`--json` says `"manager": "systemd"` with `unit` in place of `plist`.
+There is nothing to retire on Linux. A host with neither launchd nor
+systemd --user refuses, exit 2.
 
 **The old label is retired.** An earlier release ran the job under
 another label. `on` and `off` boot out a job still loaded under it and
@@ -131,7 +142,8 @@ How the job runs:
   `SESSION_SIDECAR_DIR` and `SESSIONS_DIR`, each only when it is set at
   `on` time. So the job reads the same sockets, lock, sidecars and turn
   marks as the shell that ran `on`.
-- **`on` refuses** (exit 2, nothing changed) off macOS, with no
+- **`on` refuses** (exit 2, nothing changed) with neither launchd nor
+  systemd --user, with no
   `session` script or no tmux, and while the watch lock is held by
   anything but the loaded agent. It names the holder: stop that
   publisher first.

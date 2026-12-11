@@ -34,6 +34,9 @@ the real agent file of a running agent, keyed. So, for every test:
   loading an agent into the real gui domain;
 - `SESSIONTOOLS_PANE_STATE_NO_LAUNCHCTL` set, the same fence for
   `session pane-state agent` (ST-166);
+- `SESSIONPLATFORM_SYSTEMCTL` at a stub that refuses (exit 97), and no
+  service-manager override inherited, so the Linux branch of those verbs
+  never reaches the host's systemd user manager;
 - refusing `pass` and `gpgconf` stubs FIRST on PATH (R8 slice 4: a live
   launch that declares secrets calls `pass`, which can raise a pinentry
   and wait for a YubiKey touch; the card-error retry kills the gpg-agent).
@@ -127,6 +130,17 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     monkeypatch.setenv("SESSIONTOOLS_DEFAULT_MODEL_NO_LAUNCHCTL", "1")
     # And for `session path migrate`'s agent probe (ST-266 do-004).
     monkeypatch.setenv("SESSIONTOOLS_MIGRATE_NO_PROBE", "1")
+    # No test reaches the host's systemd user manager either: every
+    # `systemctl --user` sessionplatform runs is this refusing stub, and the
+    # manager is the platform's own, never a caller's override. A test that
+    # wants systemd points SESSIONPLATFORM_SYSTEMCTL at its FakeSystemctl.
+    fenced = tmp_path_factory.mktemp("no-systemctl") / "systemctl"
+    fenced.write_text("#!/bin/sh\necho 'systemctl is fenced off in tests' >&2\nexit 97\n")
+    fenced.chmod(0o755)
+    monkeypatch.setenv("SESSIONPLATFORM_SYSTEMCTL", str(fenced))
+    for variable in ("SESSIONKIT_SYSTEMCTL", "SESSIONPLATFORM_SERVICE_MANAGER",
+                     "SESSIONKIT_SERVICE_MANAGER"):
+        monkeypatch.delenv(variable, raising=False)
     # `session list`'s snapshot (ST-111) lands in a fresh state dir per test,
     # SET rather than left to HOME, and no test inherits a caller's knobs.
     monkeypatch.setenv("SESSION_STATE_DIR", str(tmp_path_factory.mktemp("state")))

@@ -56,6 +56,16 @@ is still there. Nothing to retire is a no-op that says so, and `--dry-run`
 lists the retire and changes nothing. The old job holding the watch lock is
 not a refusal: the retire frees it.
 
+ON LINUX the job is a systemd user unit, ~/.config/systemd/user/<LABEL>.service,
+written and loaded through sessionplatform's SystemdUser: the plist's
+facts as a JobSpec (KeepAlive: Restart=always, ThrottleInterval: RestartSec,
+RunAtLoad: WantedBy=default.target, the same log and PATH). `on` writes it,
+stops the old job (`disable --now`), `enable --now`s it, and proves it by
+the same lock line naming the unit's MainPID. `off` disables and removes
+it. `status` reads `systemctl --user show`. There is no retire (no unit
+was ever installed under the old label) and no session-type note. A host
+with neither manager refuses, exit 2.
+
 THE FENCE: while FENCE_ENV is set (tests/conftest.py sets it for every
 test), `_launchctl` refuses to run launchctl at all. Tests replace
 `_launchctl` with a double; one that forgets fails loudly instead of
@@ -79,7 +89,10 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
-from sessiontools import pane_state, service_file, settings
+from sessionplatform.services import Failed, JobSpec, SystemdUser, Unreachable, render_unit
+from sessionplatform.services.systemd import unit_name
+
+from sessiontools import pane_state, service_file, service_manager, settings
 
 #: The launchd label: the one constant. The plist's name, the launchctl
 #: target, the plist's Label and the help text all derive from it, so a
@@ -126,6 +139,11 @@ def _env(env: Mapping[str, str] | None) -> Mapping[str, str]:
 
 def _macos() -> bool:
     return sys.platform == "darwin"
+
+
+def _systemd() -> SystemdUser | None:
+    """systemd's user manager, off macOS, when this host runs one; else None."""
+    return None if _macos() else service_manager.systemd_user()
 
 
 def _home(env: Mapping[str, str] | None = None) -> Path:
@@ -193,11 +211,20 @@ def plist(program: Path, tmux: Path, env: Mapping[str, str] | None = None) -> di
     }
 
 
-def service_record(enabled: bool) -> dict:
+def job_spec(program: Path, tmux: Path, env: Mapping[str, str] | None = None) -> JobSpec:
+    """The systemd user unit's job: the plist's facts in neither manager's
+    words (KeepAlive, ThrottleInterval, RunAtLoad, the log, the PATH)."""
+    log = str(log_path(env))
+    return JobSpec(label=LABEL, argv=(str(program), "pane-state", "watch"),
+                   env=environment(tmux, env), keepalive=True, throttle=THROTTLE,
+                   stdout=log, stderr=log, description=DESCRIPTION, run_at_load=True)
+
+
+def service_record(enabled: bool, launchd: bool = True) -> dict:
     """pane-state.json, as `on` (ENABLED) and `off` write it (the services
-    design 1.2)."""
+    design 1.2). LAUNCHD false (the systemd unit): no session-type note."""
     note = ("runs only in a logged-in GUI session (LimitLoadToSessionType Aqua)"
-            if SESSION_TYPE == "Aqua" else None)
+            if SESSION_TYPE == "Aqua" and launchd else None)
     return service_file.record(label=LABEL, enabled=enabled, install=f"{PROG} on",
                                uninstall=f"{PROG} off", description=DESCRIPTION, note=note)
 
@@ -248,7 +275,11 @@ def _pid_of(label: str | None = None) -> int | None:
 
 
 def job_pid() -> int | None:
-    """The running job's pid, from `launchctl print`, or None."""
+    """The running job's pid, from `launchctl print` (systemd: its MainPID),
+    or None."""
+    if not _macos():
+        sd = _systemd()
+        return sd.pid(LABEL) if sd is not None else None
     return _pid_of()
 
 
@@ -400,9 +431,18 @@ def _lock_line(lk: dict) -> str:
     return f"lock   {lk['path']}: held by {who}: {lk['holder'] or 'unknown'}"
 
 
-def cmd_on(dry_run: bool) -> int:
-    if not _macos():
-        raise Refused("the pane-state agent is a launchd agent: macOS only")
+def _manager_or_refuse() -> SystemdUser | None:
+    """None on macOS (launchd); systemd's user manager elsewhere. Refused
+    when this host has neither."""
+    if _macos():
+        return None
+    sd = _systemd()
+    if sd is None:
+        raise Refused(f"the pane-state agent {service_manager.NEITHER}")
+    return sd
+
+
+def _program_and_tmux() -> tuple[Path, Path]:
     program = session_bin()
     if program is None:
         raise Refused("no `session` console script beside this interpreter or on PATH; "
@@ -410,14 +450,26 @@ def cmd_on(dry_run: bool) -> int:
     tmux = tmux_bin()
     if tmux is None:
         raise Refused("no tmux on PATH: the job could not publish; nothing was changed")
+    return program, tmux
+
+
+def _refuse_a_foreign_holder(lk: dict) -> None:
+    raise Refused(f"the watch lock {lk['path']} is held by {lk['holder'] or 'an unknown process'}, "
+                  f"not by the loaded {LABEL}; stop that publisher first. "
+                  f"Nothing was changed")
+
+
+def cmd_on(dry_run: bool) -> int:
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _on_systemd(sd, dry_run)
+    program, tmux = _program_and_tmux()
     old = legacy()
     lk = lock(job_pid())
     olds = (lk["held"] and not lk["ours"] and old["pid"] is not None
             and lk["holder_pid"] == old["pid"])              # the old-label job: retired
     if lk["held"] and not lk["ours"] and not olds:
-        raise Refused(f"the watch lock {lk['path']} is held by {lk['holder'] or 'an unknown process'}, "
-                      f"not by the loaded {LABEL}; stop that publisher first. "
-                      f"Nothing was changed")
+        _refuse_a_foreign_holder(lk)
     path = plist_path()
     data = plist(program, tmux)
     if dry_run:
@@ -456,7 +508,72 @@ def cmd_on(dry_run: bool) -> int:
     return 0 if declared else 1
 
 
+def _on_systemd(sd: SystemdUser, dry_run: bool) -> int:
+    """`on` as a systemd user unit: write it, stop the old job, enable --now,
+    then the same proof (the job's MainPID holds the lock). No retire: no
+    unit was ever installed under the old label."""
+    program, tmux = _program_and_tmux()
+    lk = lock(job_pid())
+    if lk["held"] and not lk["ours"]:
+        _refuse_a_foreign_holder(lk)
+    home, unit = _home(), unit_name(LABEL)
+    path = sd.job_path(LABEL, home)
+    spec = job_spec(program, tmux)
+    if dry_run:
+        _say(_lock_line(lk) + (" (replaced)" if lk["ours"] else ""),
+             f"unit   would write {path}:",
+             render_unit(spec).rstrip(),
+             *service_file.declare(service_record(True, launchd=False), dry_run=True)[0],
+             f"systemd would: daemon-reload, disable --now {unit}, then enable --now {unit}",
+             "dry run: nothing was written, and no systemctl verb that changes anything ran")
+        return 0
+    try:
+        log_path().parent.mkdir(parents=True, exist_ok=True)
+        sd.install(spec, home)
+    except OSError as e:
+        _say(f"unit   could not write {path}: {e.strerror or e}; nothing was loaded")
+        return 1
+    _say(f"unit   {path}")
+    lines, declared = service_file.declare(service_record(True, launchd=False), dry_run=False)
+    _say(*lines)                                 # a failed write: the act goes on, exit 1
+    sd.unload(LABEL)
+    r = sd.load(LABEL, home)
+    if r.rc != 0:
+        _say(f"systemd: enable --now {unit} failed ({r.rc}): {r.out.strip()}")
+        return 1
+    pid = _wait_held_by_job()
+    if pid is None:
+        _say(f"loaded {LABEL}, but the job did not take the watch lock "
+             f"{pane_state.lock_path()} within {PROOF_WAIT:.0f} s; see {log_path()} "
+             f"and {sd.log_hint(LABEL)}")
+        return 1
+    _say(f"on     {LABEL}: pid {pid} holds {pane_state.lock_path()}")
+    return 0 if declared else 1
+
+
+def _off_systemd(sd: SystemdUser, dry_run: bool) -> int:
+    home, unit = _home(), unit_name(LABEL)
+    path = sd.job_path(LABEL, home)
+    was = sd.printed(LABEL) is not None
+    if dry_run:
+        _say(f"systemd would: disable --now {unit} ({'loaded' if was else 'not loaded'})",
+             f"unit   would remove {path} ({'present' if path.exists() else 'absent'})",
+             *service_file.declare(service_record(False, launchd=False), dry_run=True)[0],
+             "dry run: nothing was removed or written, and no systemctl verb that changes "
+             "anything ran")
+        return 0
+    if was or path.exists():
+        sd.remove(LABEL, home)
+    _say(f"off    {LABEL} ({'stopped' if was else 'was not loaded'}); unit removed: {path}")
+    lines, declared = service_file.declare(service_record(False, launchd=False), dry_run=False)
+    _say(*lines)
+    return 0 if declared else 1
+
+
 def cmd_off(dry_run: bool) -> int:
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _off_systemd(sd, dry_run)
     path = plist_path()
     old = legacy()
     if dry_run:
@@ -492,7 +609,40 @@ def status() -> dict:
             "lock": lock(pid), "log": str(log_path()), "legacy": legacy()}
 
 
+def _status_systemd(sd: SystemdUser) -> dict:
+    home = _home()
+    path = sd.job_path(LABEL, home)
+    got = sd.printed(LABEL)
+    pid = got.pid if got is not None else None
+    job = sd.job(LABEL, home)
+    return {"label": LABEL, "manager": "systemd", "unit": str(path),
+            "unit_present": path.exists(),
+            "program": job.get("ProgramArguments") if job else None,
+            "loaded": got is not None, "pid": pid, "lock": lock(pid), "log": str(log_path())}
+
+
+def _cmd_status_systemd(sd: SystemdUser, as_json: bool) -> int:
+    s = _status_systemd(sd)
+    if as_json:
+        print(json.dumps(s, indent=1))
+        return 0
+    lk = s["lock"]
+    _say(f"unit   {s['unit']} ({'present' if s['unit_present'] else 'absent'})",
+         *([f"runs   {' '.join(s['program'])}"] if s["program"] else []),
+         f"loaded {s['loaded']}" + (f", pid {s['pid']}" if s["pid"] else ""),
+         _lock_line(lk),
+         f"log    {s['log']}",
+         *settings.legacy_log_pointer(LOG_NAME))
+    if s["loaded"] and lk["held"] and not lk["ours"]:
+        _say("note   another publisher holds the lock: the job exits at each start and "
+             f"systemd retries every {THROTTLE} s until that publisher stops")
+    return 0
+
+
 def cmd_status(as_json: bool) -> int:
+    sd = _manager_or_refuse()
+    if sd is not None:
+        return _cmd_status_systemd(sd, as_json)
     s = status()
     if as_json:
         print(json.dumps(s, indent=1))
@@ -525,9 +675,14 @@ list` reads; --dry-run prints it and writes nothing. If that write fails,
 the job is still loaded (or booted out) as asked, and the verb prints
   {service_file.COULD_NOT_WRITE.format(path="PATH", reason="REASON")}
 then exits 1: run it again.
+On Linux the job is the systemd user unit
+~/.config/systemd/user/{LABEL}.service: `on` writes it and runs
+`systemctl --user enable --now`, `off` runs `disable --now` and removes it,
+`status` reads `systemctl --user show`. Nothing is retired there.
 Exit 0 done, 1 tried and failed (bootstrap, the job never took the lock,
-or the service file), 2 refused before anything changed (not macOS, no
-session or tmux, the lock held by another publisher) or usage."""
+or the service file), 2 refused before anything changed (neither launchd
+nor systemd --user, no session or tmux, the lock held by another
+publisher) or usage."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -559,3 +714,14 @@ def main(argv: list[str]) -> int:
     except Refused as e:
         print(f"{PROG} {a.verb}: refused: {e}", file=sys.stderr)
         return 2
+    except Unreachable as e:                     # systemd only: no user bus from this shell
+        print(f"{PROG} {a.verb}: {SystemdUser().unreachable_words(_one_line(e))}",
+              file=sys.stderr)
+        return 1
+    except Failed as e:
+        print(f"{PROG} {a.verb}: systemctl failed: {_one_line(e)}", file=sys.stderr)
+        return 1
+
+
+def _one_line(e: Exception) -> str:
+    return " ".join(str(e).split())
