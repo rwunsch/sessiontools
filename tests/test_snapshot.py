@@ -552,3 +552,15 @@ def test_a_snapshot_from_before_the_cache_clock_is_refused_not_misread():
     del wire["fullness"]["last_request_at"]
     with pytest.raises(ValueError, match="fullness fields differ"):
         snapshot.row_from_wire(wire)
+
+
+def test_world_key_without_getuid_still_answers(monkeypatch):
+    # Windows has no os.getuid: the key holds the user name instead (V136).
+    import os
+
+    from sessiontools import snapshot
+
+    monkeypatch.delattr(os, "getuid", raising=False)
+    monkeypatch.setenv("USERNAME", "felix")
+    key = snapshot.world_key({})
+    assert key["uid"] == "felix"

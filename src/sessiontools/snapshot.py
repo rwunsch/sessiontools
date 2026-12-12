@@ -139,7 +139,8 @@ def world_key(env: Mapping[str, str] | None = None) -> dict:
     set empty isolates a test)."""
     e = os.environ if env is None else env
     key: dict[str, Any] = {v: e.get(v) for v in WORLD_VARS}
-    key["uid"] = os.getuid()
+    # Windows has no user ids; the user name is what separates two users there.
+    key["uid"] = os.getuid() if hasattr(os, "getuid") else os.environ.get("USERNAME", "")
     return key
 
 

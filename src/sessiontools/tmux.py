@@ -95,7 +95,10 @@ def answers(path: Path) -> bool:
 def sockets() -> list[str]:
     """Every LIVE tmux server's `-L` name, "default" first. A socket file
     no server answers is skipped without forking tmux; a folder that cannot
-    be read is ["default"], the one server worth one try."""
+    be read is ["default"], the one server worth one try. Where the OS has
+    no user ids (Windows) there is no native tmux either: [] at once."""
+    if not hasattr(os, "getuid"):
+        return []
     base = Path(os.environ.get("TMUX_TMPDIR") or "/tmp") / f"tmux-{os.getuid()}"
     try:
         files = sorted(base.iterdir())

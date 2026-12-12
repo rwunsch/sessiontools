@@ -9,6 +9,12 @@ stamps this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `session list` no longer crashes on Windows, which has no `os.getuid`: the
+  tmux socket lookup answers "no servers" there, and the listing cache keys
+  on the user name instead of the uid.
+
 ## [0.4.0] - 2026-11-15
 
 ### Added

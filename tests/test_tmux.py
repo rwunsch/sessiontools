@@ -119,3 +119,10 @@ def test_dead_sockets_fork_no_tmux_beside_a_live_scratch_server(monkeypatch):
     index = tmux.pane_index()
     assert len(forks) == 1 and forks[0][1:3] == ["-L", "st111-scratch"]
     assert len(index) == 1 and all(where[0] == "st111-scratch" for where in index.values())
+
+
+def test_sockets_without_getuid_is_empty_no_tmux_on_windows(monkeypatch):
+    # Windows has no os.getuid and no native tmux: no server to list (V136).
+    monkeypatch.delattr(os, "getuid", raising=False)
+    monkeypatch.setattr(tmux, "answers", lambda p: pytest.fail("knocked on a socket"))
+    assert tmux.sockets() == []
