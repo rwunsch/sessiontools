@@ -36,8 +36,16 @@ _WORD_BREAK = set(" \t;|&()<>")
 
 
 def tracked_markdown() -> list[Path]:
-    out = subprocess.run(["git", "ls-files", "-z", "--", "*.md"], cwd=ROOT,
-                         capture_output=True, text=True, check=True).stdout
+    """The tracked .md files; none (so nothing to check) outside a git checkout,
+    e.g. an unpacked source archive."""
+    try:
+        done = subprocess.run(["git", "ls-files", "-z", "--", "*.md"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+    except FileNotFoundError:  # no git on PATH
+        return []
+    if done.returncode != 0:  # not a checkout
+        return []
+    out = done.stdout
     return [ROOT / name for name in out.split("\0") if name]
 
 
@@ -142,6 +150,8 @@ def test_no_shell_block_line_carries_a_comment(path):
 
 def test_the_docs_hold_shell_blocks_to_check():
     # The check above means nothing if the block finder finds no blocks.
+    if not tracked_markdown():
+        pytest.skip("not a git checkout: no tracked docs to check (an unpacked archive)")
     count = sum(len(shell_blocks(p.read_text(encoding="utf-8"))) for p in tracked_markdown())
     assert count > 20, count
 
