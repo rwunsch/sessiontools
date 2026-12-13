@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from platform_support import mkfifo
+from platform_support import mkfifo, posix_modes
 
 import sessiontools.account
 from sessiontools.account import keychain as kc
@@ -128,6 +128,7 @@ def test_the_dry_run_is_the_default_and_writes_nothing(home):
     assert_no_secret(token, home, out, err)
 
 
+@posix_modes
 def test_apply_moves_every_file_keeps_modes_and_verifies(home):
     token = populate(home)
     before = tree(old(home))
@@ -170,6 +171,7 @@ def test_no_old_folder_or_an_empty_one_has_nothing_to_move(home):
     assert not (home / ".sessionkit").exists()
 
 
+@posix_modes
 def test_an_existing_kit_home_keeps_its_mode_and_its_other_folders(home):
     populate(home)
     mail = write(home / ".sessionkit" / "mail" / "settings" / "mail.json", "{}\n", 0o644)

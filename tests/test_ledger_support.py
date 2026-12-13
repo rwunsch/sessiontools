@@ -45,6 +45,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from ledger_skip_support import TAG
 
 from sessiontools.ledger import count
@@ -138,8 +139,9 @@ def materialise(tmp_path: Path) -> Path:
     transcripts name the POLICY and partial files by absolute path."""
     for p in FIXTURES.iterdir():
         if p.suffix == ".jsonl":
-            (tmp_path / p.name).write_text(p.read_text(encoding="utf-8").replace(AT, str(tmp_path)),
-                                           encoding="utf-8")
+            # The path goes into JSON strings: its backslashes (Windows) are escaped.
+            here = json.dumps(str(tmp_path))[1:-1]
+            write_text(tmp_path / p.name, p.read_text(encoding="utf-8").replace(AT, here))
         elif p.is_file() and p.suffix != ".py":
             shutil.copyfile(p, tmp_path / p.name)
     return tmp_path

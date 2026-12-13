@@ -99,3 +99,15 @@ def test_hermetic_env_defaults_to_the_live_environ(monkeypatch):
     monkeypatch.setenv("ST161_PROBE", "kept")
     env = hermetic_env()
     assert "GIT_DIR" not in env and env["ST161_PROBE"] == "kept"
+
+
+def test_a_failed_git_fixture_names_git_stderr_and_its_folder(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError) as info:
+        subprocess.run(["git", "-C", str(tmp_path), "no-such-verb"], check=True,
+                       capture_output=True, text=True)
+    text = str(info.value)
+    assert "--- git stderr ---" in text and "no-such-verb" in text
+    assert info.value.returncode != 0
+    with pytest.raises(subprocess.CalledProcessError) as other:
+        subprocess.run(["sh", "-c", "exit 3"], check=True)
+    assert "git stderr" not in str(other.value)

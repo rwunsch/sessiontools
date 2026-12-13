@@ -15,11 +15,14 @@ import time
 from collections.abc import Iterator
 
 import pytest
+from platform_support import unix_sockets
 from web_fakes import alive, short_dir, wait_for, write_fake_room
 
 from sessiontools.web import supervisor as sup
 from sessiontools.web.rooms import Room
 from sessiontools.web.unixhttp import UnixHTTPConnection
+
+pytestmark = unix_sockets
 
 FAST = {"backoff_first": 0.05, "backoff_max": 0.2, "grace": 0.5, "poll": 0.02}
 #: How long a room that is "up" may take to give its first answer. "up" means

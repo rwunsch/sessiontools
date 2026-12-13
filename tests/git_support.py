@@ -31,6 +31,7 @@ from __future__ import annotations
 import atexit
 import os
 import shutil
+import subprocess
 import tempfile
 from collections.abc import Mapping
 
@@ -71,3 +72,34 @@ def hermetic_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     """`environ` (default os.environ) minus every GIT_*, plus HERMETIC."""
     base = os.environ if environ is None else environ
     return {k: v for k, v in base.items() if not k.startswith("GIT_")} | HERMETIC
+
+
+class GitFailed(subprocess.CalledProcessError):
+    """A `git` fixture call that failed: the usual CalledProcessError, whose text
+    also holds git's own stderr, its working folder and that folder's length (a
+    bare "exit status 128" names no cause)."""
+
+    def __init__(self, cause: subprocess.CalledProcessError, cwd: object) -> None:
+        super().__init__(cause.returncode, cause.cmd, cause.output, cause.stderr)
+        self.cwd = cwd
+
+    def __str__(self) -> str:
+        err = self.stderr.decode("utf-8", "replace") if isinstance(self.stderr, bytes) else self.stderr
+        where = "" if self.cwd is None else f" in {os.fspath(self.cwd)} ({len(os.fspath(self.cwd))} characters)"
+        return f"{super().__str__()}{where}\n--- git stderr ---\n{err or '(none captured)'}"
+
+
+def with_git_stderr(run):
+    """`subprocess.run` that raises GitFailed, not a bare CalledProcessError, when
+    a `git` command fails with check=True."""
+    def wrapped(*args, **kwargs):
+        try:
+            return run(*args, **kwargs)
+        except subprocess.CalledProcessError as error:
+            argv = error.cmd
+            first = argv[0] if isinstance(argv, (list, tuple)) and argv else argv
+            if isinstance(first, str) and os.path.basename(first).lower() in ("git", "git.exe") \
+                    and not isinstance(error, GitFailed):
+                raise GitFailed(error, kwargs.get("cwd")) from error
+            raise
+    return wrapped

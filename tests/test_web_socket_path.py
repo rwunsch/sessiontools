@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import pytest
+from platform_support import posix_modes, unix_sockets
 from web_fakes import TALK, install_command, short_dir
 
 from sessiontools import cli, settings
@@ -54,6 +55,8 @@ def test_the_limit_is_the_platforms_sun_path_less_its_nul():
 
 # --- the limit itself, measured on a real bind -----------------------------------------
 
+@unix_sockets
+@posix_modes
 def test_a_socket_path_exactly_at_the_limit_binds_0600_in_a_0700_dir(base):
     run = _padded(base, LIMIT, SOCK)
     path = run / SOCK
@@ -117,8 +120,9 @@ def test_the_length_is_bytes_not_characters(base):
 def test_the_run_dir_is_under_the_web_dir_unless_the_variable_names_another(tmp_path):
     env = {"HOME": str(tmp_path)}
     assert settings.web_run_dir(env) == settings.web_dir(env) / "run"
+    named = os.path.abspath("/tmp/kw")        # drive-qualified on Windows
     env[settings.WEB_RUN_DIR_ENV] = "/tmp/kw"
-    assert settings.web_run_dir(env) == Path("/tmp/kw")
+    assert settings.web_run_dir(env) == Path(named)
     env[settings.WEB_RUN_DIR_ENV] = ""
     assert settings.web_run_dir(env) == settings.web_dir(env) / "run"
 
@@ -159,6 +163,8 @@ def test_serve_one_byte_over_refuses_in_one_line_exit_2_no_socket(base, one_room
     assert not run.exists()
 
 
+@unix_sockets
+@posix_modes
 def test_serve_with_a_run_dir_that_is_not_private_refuses_in_one_line(base, one_room,
                                                                      monkeypatch, capsys):
     run = base / "r"

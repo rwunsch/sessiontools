@@ -337,7 +337,7 @@ def claude_sets_tui(work_dir: str | None, env: Mapping[str, str] | None = None) 
     missing, unreadable or not one JSON object names nothing."""
     for path in claude_settings_files(work_dir, env):
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(_settings._long(path).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if isinstance(data, dict) and TUI in data:

@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from platform_support import posix_modes, write_text
+from platform_support import posix_modes, read_text, write_text
 from settings_support import host as host_dir
 
 from sessiontools import compact_point, settings, settle, window
@@ -355,7 +355,7 @@ def test_a_session_start_seat_exporting_only_session_settle_at_keeps_todays_line
     settings.install_own_schemas(session_dir(tree), env)
     settings.write_env_at_birth(session_dir(tree), {SS.AT_ENV: "250k"}, env=env)
     drop = session_dir(tree) / "settings" / "session.d" / settings.ENV_DROP_IN
-    assert json.loads(drop.read_text(encoding="utf-8")) == {"settle": {"soft": {"at": "250k"}}}
+    assert json.loads(read_text(drop)) == {"settle": {"soft": {"at": "250k"}}}
     assert run(tree, [249_000, 250_000, 260_000], env) == [
         None, batch_soft(250_000, 250_000), batch_soft(250_000, 260_000)]
     drop.unlink()

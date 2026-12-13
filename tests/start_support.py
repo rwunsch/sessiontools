@@ -129,6 +129,21 @@ def refuse_unwalled_path(path: str) -> None:
                         "refusing to start anything")
 
 
+def import_roots() -> list[str]:
+    """The folders this test process imports `sessiontools` and `sessionplatform`
+    from: what a child needs on PYTHONPATH to run `-m sessiontools.cli` from any
+    working folder when nothing is installed in its interpreter (the Windows
+    suite runs from the checkout, with no editable install)."""
+    import sessionplatform
+    import sessiontools
+    roots: list[str] = []
+    for package in (sessiontools, sessionplatform):
+        root = str(Path(package.__file__).resolve().parent.parent)
+        if root not in roots:
+            roots.append(root)
+    return roots
+
+
 def clean_env(**extra: str) -> dict:
     """The test process's environment with the parts a launch must not see:
     no tmux (a live launch would rename the window the tests run in), no
@@ -152,6 +167,8 @@ def clean_env(**extra: str) -> dict:
                  and "MODEL" in n]:
         env.pop(name)
     env.update(extra)
+    present = [part for part in env.get("PYTHONPATH", "").split(os.pathsep) if part]
+    env["PYTHONPATH"] = os.pathsep.join([*[r for r in import_roots() if r not in present], *present])
     return env
 
 

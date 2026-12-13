@@ -19,6 +19,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from settings_support import host
 from start_support import launch_e2e, plan_for, recorded_argv
 
@@ -42,9 +43,7 @@ DROP_IN = "claude-code.d/50-statusline.json"
 
 
 def w(path: Path, obj) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(obj if isinstance(obj, str) else json.dumps(obj), encoding="utf-8")
-    return path
+    return write_text(path, obj if isinstance(obj, str) else json.dumps(obj))
 
 
 def kit(home: Path) -> Path:

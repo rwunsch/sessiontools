@@ -18,10 +18,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from platform_support import unix_sockets
 from web_fakes import short_dir
 
 from sessiontools.web import proxy, unixhttp
 from sessiontools.web.unixhttp import SocketRefused, UnixHTTPConnection
+
+pytestmark = unix_sockets
 
 # --- a room and a front door, both on unix sockets ------------------------------------
 

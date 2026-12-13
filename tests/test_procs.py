@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from platform_support import needs_ps
 
 from sessiontools import procs
 from sessiontools.procs import Proc
@@ -117,10 +118,11 @@ def test_ticks_without_a_boot_time_are_not_live(tmp_path, monkeypatch, stat):
 
 @pytest.mark.parametrize("sysconf", [lambda name: -1, lambda name: (_ for _ in ()).throw(ValueError(name))])
 def test_clock_ticks_falls_back_when_the_system_cannot_say(monkeypatch, sysconf):
-    monkeypatch.setattr(procs.os, "sysconf", sysconf)
+    monkeypatch.setattr(procs.os, "sysconf", sysconf, raising=False)
     assert procs.clock_ticks() == procs.DEFAULT_CLOCK_TICKS
 
 
+@needs_ps
 def test_the_real_ps_lists_this_process_with_a_start():
     import os
     table = procs.table()
@@ -157,6 +159,7 @@ def test_children_index_is_in_pid_order():
     assert procs.children(table) == {0: [1], 1: [3, 9], 3: [4]}
 
 
+@needs_ps
 def test_the_real_ps_with_commands_names_this_process():
     import os
     table = procs.table(commands=True)

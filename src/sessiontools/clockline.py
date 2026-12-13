@@ -57,8 +57,12 @@ def switched_on(env: Mapping[str, str]) -> bool:
 
 
 def clock(now: time.struct_time) -> str:
-    """`12:34 UTC`. `%Z` can be empty on some hosts: no stray space."""
-    return " ".join(time.strftime(CLOCK_FORMAT, now).split())
+    """`12:34 UTC`. `%Z` can be empty on some hosts: no stray space. The zone is
+    NOW's own name where it has one: Windows' strftime ignores it and prints the
+    host's, whatever zone the time was made in."""
+    zone = getattr(now, "tm_zone", None)
+    fmt = CLOCK_FORMAT if zone is None else CLOCK_FORMAT.replace("%Z", zone.replace("%", "%%"))
+    return " ".join(time.strftime(fmt, now).split())
 
 
 def reading(usage: window.Usage | None) -> int | None:

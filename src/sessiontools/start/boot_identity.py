@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from sessiontools import claude_code, identity_block
+from sessiontools.settings import native
 from sessiontools import procs as _procs
 from sessiontools.start import default_seat, holders
 from sessiontools.start.vendor import render_argv_token
@@ -160,7 +161,7 @@ def address_of(session_dir: Path) -> str | None:
     """The address a session's launch handed down (`TM_AGENT_ADDRESS` in its
     launch record's env, which records that name in clear), or None."""
     try:
-        text = (session_dir / "launch" / "env").read_text(encoding="utf-8")
+        text = Path(native(session_dir / "launch" / "env")).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
     prefix = f"{ADDRESS_ENV}="
@@ -270,12 +271,12 @@ def write_block(session_dir: str | os.PathLike, text: str) -> Path:
     directory, 0600, then a rename, so a reader sees all of it or none. The
     session dir must exist; this never makes one. Raises OSError."""
     path = identity_path(session_dir)
-    fd, tmp = tempfile.mkstemp(prefix=f".{IDENTITY_FILE}.", suffix=".tmp", dir=path.parent)
+    fd, tmp = tempfile.mkstemp(prefix=f".{IDENTITY_FILE}.", suffix=".tmp", dir=native(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             os.fchmod(handle.fileno(), 0o600)
             handle.write(text)
-        os.replace(tmp, path)
+        os.replace(tmp, native(path))
     except BaseException:
         try:
             os.unlink(tmp)

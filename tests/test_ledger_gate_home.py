@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import _scanlist
 import conftest
 import pytest
+from platform_support import posix_modes
 import test_ledger_support as support
 from ledger_skip_support import TAG, banner_lines, skip_reason
 from test_ledger_support import find_vocab, passwd_home, requires_counter, vocab_dirs
@@ -106,6 +107,7 @@ def test_unset_and_empty_variables_are_not_places(tmp_path):
     assert find_vocab({}, None) == (None, [])
 
 
+@posix_modes
 def test_passwd_home_is_this_uids_entry_and_none_without_one(monkeypatch):
     import pwd
     assert passwd_home() == Path(pwd.getpwuid(os.getuid()).pw_dir)

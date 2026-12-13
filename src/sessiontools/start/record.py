@@ -86,6 +86,7 @@ from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
 from sessiontools.settings import ensure_private_dir
+from sessiontools.settings import native
 
 RECORD_DIR = "launch"
 
@@ -385,7 +386,7 @@ def git_ignore_state(path: str, environ: Mapping[str, str] | None = None) -> str
 
 
 def _write_new(path: str, text: str) -> None:
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    handle = os.open(native(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
         os.fchmod(stream.fileno(), 0o600)
         stream.write(text)

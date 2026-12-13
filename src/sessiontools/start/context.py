@@ -59,6 +59,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from sessiontools.operator import short_host
+from sessiontools.settings import native
 from sessiontools.start.errors import PROG, AuthoringError, ContextRefused
 from sessiontools.start.vendor import VENDORS
 
@@ -599,13 +600,13 @@ def agent_plugin_argv(vendor: str, agent: object, directory: str | None = None,
 
 def write_private_file(path: str, text: str) -> str:
     """Create `path` 0600, exclusively, and write `text`."""
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    handle = os.open(native(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         os.fchmod(handle, 0o600)
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(text)
     except BaseException:
-        os.unlink(path)
+        os.unlink(native(path))
         raise
     return path
 
@@ -699,13 +700,13 @@ def write_agent_plugin_dir(path: str, agent_name: str, agent_file: str) -> str:
     never did, and the plugin route is how every seat ran before the add-dir
     half existed. Dropping them keeps the seat's hooks, MCP servers and
     permission mode exactly as they were; only the name changes."""
-    os.mkdir(path, 0o700)
+    os.mkdir(native(path), 0o700)
     try:
-        os.chmod(path, 0o700)
-        os.makedirs(os.path.join(path, ".claude-plugin"))
-        os.makedirs(os.path.join(path, "agents"))
-        os.makedirs(os.path.join(path, ".claude", "agents"))
-        with open(os.path.join(path, ".claude-plugin", "plugin.json"), "w",
+        os.chmod(native(path), 0o700)
+        os.makedirs(native(os.path.join(path, ".claude-plugin")))
+        os.makedirs(native(os.path.join(path, "agents")))
+        os.makedirs(native(os.path.join(path, ".claude", "agents")))
+        with open(native(os.path.join(path, ".claude-plugin", "plugin.json")), "w",
                   encoding="utf-8") as handle:
             json.dump({"name": f"session-agent-{agent_name}",
                        "version": "0.0.1",
@@ -713,10 +714,10 @@ def write_agent_plugin_dir(path: str, agent_name: str, agent_file: str) -> str:
                                       "resolves from any directory"},
                       handle)
             handle.write("\n")
-        shutil.copyfile(agent_file, os.path.join(path, "agents", f"{agent_name}.md"))
+        shutil.copyfile(native(agent_file), native(os.path.join(path, "agents", f"{agent_name}.md")))
         with open(agent_file, "rb") as handle:
             carried = drop_front_matter_keys(handle.read(), ADD_DIR_DROPPED_KEYS)
-        with open(os.path.join(path, ".claude", "agents", f"{agent_name}.md"),
+        with open(native(os.path.join(path, ".claude", "agents", f"{agent_name}.md")),
                   "wb") as handle:
             handle.write(carried)
     except BaseException:

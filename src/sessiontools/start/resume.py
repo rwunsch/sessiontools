@@ -29,6 +29,7 @@ import re
 from typing import NamedTuple
 
 from sessiontools.start.args import RESUME_TOKENS
+from sessiontools.settings import native
 from sessiontools.start.context import converse_signal
 
 #: The file a keyed session's directory holds, and an unkeyed one does not.
@@ -95,7 +96,7 @@ def recover_resume_cwd(session_id: str, home: str | None = None) -> str | None:
     if not candidates:
         return None
     newest = max(candidates, key=os.path.getmtime)
-    with open(newest, encoding="utf-8", errors="replace") as handle:
+    with open(native(newest), encoding="utf-8", errors="replace") as handle:
         for line in handle:
             match = _CWD.search(line)
             if match:

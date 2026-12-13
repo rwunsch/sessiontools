@@ -19,13 +19,14 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import conftest
 import pytest
 from platform_support import have_tmux
 from conftest import kill_private_servers
-from start_support import WALLED_STUBS, clean_env, launch_e2e, plan_for, walled_bin
+from start_support import WALLED_STUBS, clean_env, import_roots, launch_e2e, plan_for, walled_bin
 
 from sessiontools.start.environment import SESSION_IDENTITY_VARS
 from sessiontools.start.errors import LaunchError
@@ -227,6 +228,7 @@ def test_no_test_reaches_the_hosts_pass_or_gpgconf():
         assert run.returncode == 97 and "walled off in tests" in run.stderr
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the walled stubs are extensionless `#!` scripts, which `shutil.which` does not find on Windows")
 def test_the_tmux_e2e_path_finds_only_the_walled_stubs(tmp_path):
     """The tmux e2e builds its PATH from scratch, so the pane sees no venv.
     Before the review of c874019 (low 1) it had no wall, and
@@ -269,3 +271,14 @@ def test_the_wall_is_compared_by_real_path(tmp_path):
     with pytest.raises(pytest.fail.Exception, match="not the walled stub"):
         private_env({"PATH": sneaky})
     assert private_env({"PATH": os.path.realpath(walled_bin())})["PATH"]
+
+
+def test_a_child_can_import_this_checkouts_packages_from_any_folder(tmp_path):
+    """`session_cmd` promises "no install needed": the clean env names where the
+    test process imports `sessiontools` and `sessionplatform` from."""
+    result = subprocess.run(
+        [sys.executable, "-c", "import sessiontools, sessionplatform"],
+        cwd=str(tmp_path), env={**clean_env(), "PYTHONNOUSERSITE": "1"},
+        capture_output=True, text=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stderr
+    assert set(import_roots()) <= set(clean_env()["PYTHONPATH"].split(os.pathsep))

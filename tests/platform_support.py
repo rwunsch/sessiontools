@@ -10,12 +10,14 @@ acts on a POSIX host.
 - `executable_script_reason(path, mode)`: the same for `os.chmod` making a `#!`
   stub executable; `conftest.py` skips the test on Windows when it answers.
 - `have_tmux()`: whether the tmux tests can run (see its docstring).
+- `needs_ps`: marker for a test that reads the real `ps` table (no `ps` on Windows).
+- `unix_sockets`: marker for a test that binds or connects an AF_UNIX socket.
 - `posix_modes`: marker for a test that asserts file modes or owners, which
   Windows has not (`stat` there knows the read-only bit alone).
 - `mkfifo(path)` and `utime_nofollow(path, times)`: `os.mkfifo` (a skip where there
   is none) and `os.utime(..., follow_symlinks=False)` (without the flag where the
   host cannot take it).
-- `mkdirs(path)` and `write_text(path, text)`: make a directory tree and write a
+- `mkdirs(path)`, `read_text(path)` and `write_text(path, text)`: make a directory tree, read and write a
   file at any length, through `sessionplatform.paths.native` (a Windows path
   of 248 characters or more needs the `\\\\?\\` form).
 """
@@ -23,6 +25,7 @@ acts on a POSIX host.
 from __future__ import annotations
 
 import os
+import socket
 import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -33,9 +36,19 @@ from sessionplatform.paths import native
 #: Programs the suite starts by bare name that Windows has not.
 POSIX_TOOLS = frozenset({"sh", "bash", "true", "false", "sleep", "cat", "env", "kill", "chmod"})
 
+needs_ps = pytest.mark.skipif(
+    shutil.which("ps") is None,
+    reason="reads the real process table, which sessiontools.procs takes from `ps`; "
+           "there is none on Windows")
+
+unix_sockets = pytest.mark.skipif(
+    not hasattr(socket, "AF_UNIX"),
+    reason="needs AF_UNIX sockets; this Python has none on Windows (the web front door "
+           "and its room sockets are unix-socket only)")
+
 posix_modes = pytest.mark.skipif(
     not hasattr(os, "getuid"),
-    reason="asserts POSIX file modes or owners; Windows has neither")
+    reason="asserts POSIX file modes or owners; hostperm.posix_perms() is False here, so the product makes those checks a no-op")
 
 
 def _argv0(args: Sequence[object], kwargs: Mapping[str, object]) -> str | None:
@@ -84,6 +97,15 @@ def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
     return None
 
 
+def process_table():
+    """`procs.table()` for a test that needs this process in it: a skip where
+    there is no `ps` (Windows), the table everywhere else."""
+    from sessiontools import procs
+    if shutil.which("ps") is None:
+        pytest.skip(needs_ps.kwargs["reason"])
+    return procs.table()
+
+
 def have_tmux() -> bool:
     """A tmux this product drives is installed: tmux on PATH, on a host with
     user ids. Windows has no native tmux (the product's own `tmux.sockets`
@@ -121,6 +143,12 @@ def mkdirs(path: str | os.PathLike[str]) -> Path:
     """PATH and its parents, at any length; the Path itself, as given."""
     os.makedirs(native(path), exist_ok=True)
     return Path(path)
+
+
+def read_text(path: str | os.PathLike[str]) -> str:
+    """PATH's text (UTF-8), at any length."""
+    with open(native(path), encoding="utf-8") as handle:
+        return handle.read()
 
 
 def write_text(path: str | os.PathLike[str], text: str) -> Path:

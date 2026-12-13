@@ -99,7 +99,7 @@ def read(path: Path, sidechain: bool = False) -> Transcript:
     companions: dict[str, list[str]] = {}
     seen_atts: set[str] = set()
     session = ""
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(native(path), encoding="utf-8", errors="replace") as f:
         for pos, line in enumerate(f, 1):
             try:
                 rec = json.loads(line)

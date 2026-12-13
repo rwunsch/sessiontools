@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import process_table
 from start_support import (
     STUB_SID,
     at_a_terminal,
@@ -216,7 +217,7 @@ def test_dead_pid_claim_is_taken_over(tmp_path, macos, work):
 def test_reused_pid_claim_is_taken_over(tmp_path, macos, work):
     """This pid, but a start time an hour off: another process had it."""
     env = seat_env(tmp_path)
-    started = procs.table()[os.getpid()].started
+    started = process_table()[os.getpid()].started
     write_seat_claim(env, proc=time.strftime(procs.CTIME, time.gmtime(started - 3600)))
     launch, minted, _line, _said = bare(env)
     assert took_the_seat(launch)

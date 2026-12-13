@@ -39,6 +39,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from sessiontools.claude_code import SESSION_ID_VARS
+from sessiontools.settings import native
 from sessiontools.session_info import LAUNCH_INFO_ENV
 from sessiontools.start.errors import PROG, AuthoringError, unknown_keys
 from sessiontools.start.vendor import config_scalar
@@ -287,7 +288,7 @@ def warn_env_file_traps(environment: Environment, work_dir: str) -> None:
                      if path.startswith(RELATIVE_PREFIX)
                      else os.path.expanduser(path))
         try:
-            with open(candidate, encoding="utf-8", errors="replace") as handle:
+            with open(native(candidate), encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
         except OSError:
             continue

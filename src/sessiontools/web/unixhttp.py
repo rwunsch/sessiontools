@@ -31,6 +31,8 @@ import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
+from sessiontools import hostperm
+
 #: macOS sys/un.h: getsockopt(SOL_LOCAL=0, LOCAL_PEERCRED) gives a struct xucred.
 LOCAL_PEERCRED = 0x001
 #: The head of struct xucred: cr_version, cr_uid.
@@ -79,9 +81,9 @@ def private_dir(path: Path) -> None:
     st = os.lstat(path)
     if not stat.S_ISDIR(st.st_mode):
         raise SocketRefused(f"{path}: not a directory; refusing it")
-    if st.st_uid != os.getuid():
+    if not hostperm.owned_by_me(st):
         raise SocketRefused(f"{path}: owned by uid {st.st_uid}, not this user; refusing it")
-    if stat.S_IMODE(st.st_mode) != 0o700:
+    if not hostperm.mode_is(st, 0o700):
         raise SocketRefused(f"{path}: mode {stat.S_IMODE(st.st_mode):04o}; a socket directory "
                             "must be 0700")
 

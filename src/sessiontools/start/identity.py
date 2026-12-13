@@ -40,6 +40,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from sessiontools.start.agents import Agent, sessions_root
+from sessiontools.settings import native
 from sessiontools.start.environment import host_environ, without_session_identity
 from sessiontools.start.errors import LaunchError
 
@@ -110,11 +111,11 @@ def write_birth_settings(session_dir: str, data: dict) -> str | None:
     if not data:
         return None
     path = os.path.join(session_dir, BIRTH_SETTINGS)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(native(os.path.dirname(path)), exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
+    with open(native(tmp), "w", encoding="utf-8") as handle:
         handle.write(json.dumps(data, indent=2) + "\n")
-    os.replace(tmp, path)
+    os.replace(native(tmp), native(path))
     return path
 
 
@@ -146,7 +147,7 @@ def mint_identity(agent: Agent, root: str | None = None, keyed: bool = False,
         session_id = str(uuid.uuid4())
         session_dir = os.path.join(root, session_id)
         if not dry_run:
-            os.makedirs(session_dir, exist_ok=True)
+            os.makedirs(native(session_dir), exist_ok=True)
         identity = SessionIdentity(
             session_id=session_id, session_dir=session_dir, keyed=False,
             env={"CLAUDE_SESSION_ID": session_id}, minted=not dry_run)
@@ -192,7 +193,7 @@ def mint_identity(agent: Agent, root: str | None = None, keyed: bool = False,
     if identity.minted:
         # The anchor is a WRITE into a directory a dry run did not create -
         # gated on the same flag, not on the branch above.
-        with open(os.path.join(identity.session_dir, "session-id"), "w",
+        with open(native(os.path.join(identity.session_dir, "session-id")), "w",
                   encoding="utf-8") as handle:
             handle.write(identity.session_id)
         write_birth_settings(identity.session_dir, birth_settings(agent, seat))

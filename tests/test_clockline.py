@@ -573,3 +573,17 @@ def test_decide_is_none_unless_switched_on_and_handed_an_object(tmp_path):
     assert clockline.decide({}, payload(over)) is None
     assert clockline.decide(dict(ON), "not a dict") is None
     assert clockline.decide(dict(ON), payload(over)) is not None
+
+
+def test_the_clock_names_the_zone_of_the_time_given_not_the_hosts(monkeypatch):
+    """Windows' strftime prints its own zone for `%Z`, whatever `tm_zone` says."""
+    real = time.strftime
+
+    def host_zone(fmt, when=None):
+        return real(fmt.replace("%Z", "W. Europe Standard Time"), when)
+
+    monkeypatch.setattr(clockline.time, "strftime", host_zone)
+    assert clockline.clock(NOW) == "12:34 UTC"
+    bare = time.struct_time((2030, 6, 9, 12, 34, 0, 6, 160, 0))
+    assert getattr(bare, "tm_zone", None) is None
+    assert clockline.clock(bare) == "12:34 W. Europe Standard Time"

@@ -27,6 +27,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from conftest import ANCHOR_SUMMER
 from settings_support import write_session_settings
 
@@ -208,6 +209,7 @@ def world(tmp_path) -> World:
 # --- add ---------------------------------------------------------------------------------
 
 
+@posix_modes
 def test_add_a_file_source_registers_it_with_its_fp_mode_0600(world, capsys):
     assert world.add("a", "--source", f"file:{world.files['a']}") == 0
     [account] = world.registry().accounts
@@ -288,6 +290,7 @@ def test_a_file_source_that_is_missing_or_a_directory_exits_2(world, capsys):
     assert not world.registry_path.exists()
 
 
+@posix_modes
 def test_a_file_source_owned_by_someone_else_exits_2(world, monkeypatch):
     uid = os.getuid()
     monkeypatch.setattr(reg.os, "getuid", lambda: uid + 1)

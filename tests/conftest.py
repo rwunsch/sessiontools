@@ -67,6 +67,7 @@ import _scanlist
 # A skipped ledger token-count gate ends the run with ONE loud banner (ST-178).
 import ledger_skip_support
 import pytest
+from git_support import with_git_stderr
 from platform_support import executable_script_reason, posix_only_reason
 # The wall's own stubs are made executable with the real chmod: the Windows guard
 # below skips a TEST that makes a #! script executable, and the wall is in every test.
@@ -88,6 +89,12 @@ def pytest_terminal_summary(terminalreporter) -> None:
     (tests/_scanlist.py). A guard that cannot run says so, never passes quietly."""
     ledger_skip_support.pytest_terminal_summary(terminalreporter)
     _scanlist.summary(terminalreporter)
+
+
+@pytest.fixture(autouse=True)
+def _a_failed_git_fixture_says_why(monkeypatch):
+    """A `git` call that fails under check=True carries git's stderr in its text."""
+    monkeypatch.setattr(subprocess, "run", with_git_stderr(subprocess.run))
 
 
 @pytest.fixture(autouse=True)

@@ -23,7 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from platform_support import have_tmux
+from platform_support import have_tmux, process_table
 from start_support import (
     TIMEOUT_S,
     at_a_terminal,
@@ -46,7 +46,7 @@ AGE_S = 23 * 60 + 30          # "live 23m", however many seconds the test takes
 
 def proc_start(pid: int) -> str:
     """PID's start time as Claude Code writes `procStart`: UTC ctime."""
-    started = procs.table()[pid].started
+    started = process_table()[pid].started
     return time.strftime(procs.CTIME, time.gmtime(started))
 
 
@@ -498,7 +498,7 @@ def test_claim_round_trip_for_a_named_agent(tmp_path):
 
 def test_a_reused_pid_is_stale(tmp_path):
     env = _state_env(tmp_path)
-    table = procs.table()
+    table = process_table()
     me = os.getpid()
     hour_off = time.strftime(procs.CTIME, time.gmtime(table[me].started - 3600))
     holders.write_claim("scout", {"pid": me, "procStart": hour_off}, env)

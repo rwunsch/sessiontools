@@ -237,7 +237,7 @@ def launch_argv(sid: str | None, env: Mapping[str, str] | None = None) -> list[s
     from sessiontools import settings
     path = os.path.join(settings.session_dir(sid, env), RECORD_DIR, COMMAND_FILE)
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(settings.native(path), encoding="utf-8") as handle:
             for line in handle:
                 if line.startswith(VENDOR_LINE):
                     return shlex.split(line[len(VENDOR_LINE):])
@@ -248,8 +248,9 @@ def launch_argv(sid: str | None, env: Mapping[str, str] | None = None) -> list[s
 
 def _json_object(path: str | os.PathLike) -> dict | None:
     """The file at PATH as one JSON object, or None when it cannot be read."""
+    from sessiontools import settings
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(settings.native(path), encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError):
         return None

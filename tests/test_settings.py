@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from platform_support import posix_modes, write_text
+from platform_support import posix_modes, read_text, write_text
 from git_support import hermetic_env
 from settings_support import host
 
@@ -502,7 +502,7 @@ def _log_lines(tree):
 def test_a_schema_names_its_variable_and_the_birth_writes_it(tree):
     _birth(tree, {"SESSIONMAIL_SUBSCRIBE": "heard+airpods, heard+macbook"})
     f = session(tree) / "mail.d" / "50-env.json"
-    assert json.loads(f.read_text(encoding="utf-8")) == {
+    assert json.loads(read_text(f)) == {
         "subscriptions": {"heard+airpods": True, "heard+macbook": True}}
     (entry,) = _log_lines(tree)
     assert (entry["event"], entry["variable"], entry["key"], entry["tool"]) == (
@@ -569,7 +569,7 @@ def test_the_birth_file_is_private(tree):
 def test_a_file_already_there_is_kept_read_once(tree):
     f = w(session(tree) / "mail.d" / "50-env.json", {"subscriptions": {"old": True}})
     entries = _birth(tree, {"SESSIONMAIL_SUBSCRIBE": "heard+airpods"})
-    assert json.loads(f.read_text(encoding="utf-8")) == {"subscriptions": {"old": True}}
+    assert json.loads(read_text(f)) == {"subscriptions": {"old": True}}
     assert [e["event"] for e in entries] == ["env-kept"]
 
 
@@ -901,7 +901,7 @@ def test_a_dot_named_schema_alone_is_found_listed_read_at_birth_and_checked(tree
     assert [k.variable for k in settings.env_keys("mouth")] == ["MOUTH_VOICE"]
     _mouth_birth(tree, {"MOUTH_VOICE": "af_sky"})
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
+    assert json.loads(read_text(f)) == {"voice": "af_sky"}
     pytest.importorskip("jsonschema")
     problems = settings.check_schema("mouth", {"voice": 3}, {("voice",): "x.json"})
     assert len(problems) == 1 and problems[0].startswith("voice: 3 is not of type 'string'")
@@ -926,7 +926,7 @@ def test_both_names_the_dot_name_is_read_and_the_other_is_reported(tree):
                          "tool": "mouth", "read": str(dot), "not_read": str(visible)}]
     assert shadowed[0] in _log_lines(tree)
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}     # never the old name's
+    assert json.loads(read_text(f)) == {"voice": "af_sky"}     # never the old name's
 
 
 def test_the_override_directory_alone_is_found_listed_and_read_at_birth(tree, monkeypatch):
@@ -941,7 +941,7 @@ def test_the_override_directory_alone_is_found_listed_and_read_at_birth(tree, mo
     _mouth_birth(tree, {"MOUTH_VOICE": "af_sky",
                         "VOICEMODE_MOUTH_SETTINGS": str(elsewhere / "mouth.json")})
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
+    assert json.loads(read_text(f)) == {"voice": "af_sky"}
 
 
 def test_the_override_takes_a_tilde_against_the_env_home(tree):
@@ -1208,7 +1208,7 @@ def test_the_host_layer_and_schema_follow_the_current_name_over_the_old(tree, mo
                                   "MOUTH_VOICE": "af_sky", "MOUTH_VOICE_OLD": "nope"})
     assert [e["event"] for e in entries] == ["env-at-birth"]
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
+    assert json.loads(read_text(f)) == {"voice": "af_sky"}
 
 
 def test_an_empty_current_name_hides_the_old_and_the_default_dir_is_read(tree, monkeypatch):

@@ -83,6 +83,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from sessiontools import claude_code
+from sessiontools.settings import native
 from sessiontools import procs as _procs
 from sessiontools.listing import fmt_duration
 from sessiontools.start.errors import EXIT_HELD, LaunchError
@@ -388,8 +389,8 @@ def locked(agent: str, environ: Mapping[str, str] | None = None,
     lock, _claim = claim_paths(agent, environ)
     fd = None
     try:
-        lock.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+        os.makedirs(native(lock.parent), mode=0o700, exist_ok=True)
+        fd = os.open(native(lock), os.O_RDWR | os.O_CREAT, 0o600)
     except OSError as error:
         yield Locked(False, f"the lock file {lock} could not be opened ({error.strerror or error})")
         return
@@ -420,7 +421,7 @@ def read_claim(agent: str, environ: Mapping[str, str] | None = None) -> dict | N
     measure, not a stale claim. Reads only: creates nothing."""
     _lock, path = claim_paths(agent, environ)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = Path(native(path)).read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError) as error:
@@ -477,14 +478,14 @@ def write_claim(agent: str, claim: Mapping, environ: Mapping[str, str] | None = 
     file and a rename, 0600, so a reader never sees half of one. Call it
     under `locked(agent)`. Raises OSError when it cannot be written."""
     _lock, path = claim_paths(agent, environ)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.makedirs(native(path.parent), mode=0o700, exist_ok=True)
     data = {"v": CLAIM_VERSION, "agent": agent, **claim}
-    fd, tmp = tempfile.mkstemp(prefix=f".{agent}.", suffix=".tmp", dir=path.parent)
+    fd, tmp = tempfile.mkstemp(prefix=f".{agent}.", suffix=".tmp", dir=native(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(data) + "\n")
         os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
+        os.replace(tmp, native(path))
     except BaseException:
         try:
             os.unlink(tmp)

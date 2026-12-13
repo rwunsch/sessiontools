@@ -8,6 +8,7 @@ import json
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
+from platform_support import mkdirs, write_text
 from platform_support import mkfifo
 
 from sessiontools import window as c
@@ -139,7 +140,7 @@ def test_of_falls_back_to_a_glob_when_the_cwd_moved(projects):
 def test_the_glob_takes_regular_files_only(projects):
     import os
     root, env = projects
-    (root / "moved").mkdir(parents=True)
+    mkdirs(root / "moved")
     mkfifo(root / "moved" / "fifo-1.jsonl")     # a read here would block forever
     assert c.transcript_path("/elsewhere", "fifo-1", env) is None
     assert c.of("fifo-1", "/elsewhere", env) == c.UNKNOWN
@@ -148,7 +149,7 @@ def test_the_glob_takes_regular_files_only(projects):
 def test_unknowable_is_five_nones_never_zero(projects, tmp_path):
     root, env = projects
     put(root, "/w", "no-rows", json.dumps({"type": "user", "message": {"content": "hi"}}))
-    (root / c.encode_dir("/w") / "dir-1.jsonl").mkdir()
+    mkdirs(root / c.encode_dir("/w") / "dir-1.jsonl")
     assert c.of("missing", "/w", env) == c.UNKNOWN
     assert c.of("no-rows", "/w", env) == c.UNKNOWN
     assert c.of("dir-1", "/w", env) == c.UNKNOWN        # unreadable: never raises
@@ -230,8 +231,8 @@ def test_a_cwd_of_alnum_and_slash_dot_underscore_dash_encodes_as_before(cwd):
 def test_newest_transcript_finds_a_dir_named_the_measured_way(projects):
     root, env = projects
     for cwd, name in ((PUNCT_CWD, PUNCT_DIR), (WIDE_CWD, WIDE_DIR)):
-        (root / name).mkdir(parents=True)
-        (root / name / "s.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+        mkdirs(root / name)
+        write_text(root / name / "s.jsonl", row(10) + "\n")
         assert c.newest_transcript(cwd, env) == root / name / "s.jsonl"
         assert c.transcript_path(cwd, "s", env) == root / name / "s.jsonl"
 
@@ -246,22 +247,22 @@ def test_a_capped_cwd_with_a_non_alnum_char(projects):
     # a capped emoji: the cut counts its TWO units, as JS does
     wide = "/" + "a" * 198 + "\U0001F600" + "b"
     assert c.encode_dir(wide)[:201] == "-" + "a" * 198 + "-" + "-"
-    (root / name).mkdir(parents=True)
-    (root / name / "s.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / name)
+    write_text(root / name / "s.jsonl", row(10) + "\n")
     assert c.newest_transcript(cwd, env) == root / name / "s.jsonl"
     # another build's hash: the prefix fallback uses the same sanitized cut
     other = name[:200] + "-zzzz"
     (root / name / "s.jsonl").unlink()
     (root / name).rmdir()
-    (root / other).mkdir()
-    (root / other / "t.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / other)
+    write_text(root / other / "t.jsonl", row(10) + "\n")
     assert c.newest_transcript(cwd, env) == root / other / "t.jsonl"
 
 
 def test_both_lookups_find_a_long_cwds_transcript(projects):
     root, env = projects
-    (root / LONG_DIR).mkdir(parents=True)
-    (root / LONG_DIR / "abc-9.jsonl").write_text(row(70_000) + "\n", encoding="utf-8")
+    mkdirs(root / LONG_DIR)
+    write_text(root / LONG_DIR / "abc-9.jsonl", row(70_000) + "\n")
     assert c.newest_transcript(LONG_CWD, env) == root / LONG_DIR / "abc-9.jsonl"
     assert c.transcript_path(LONG_CWD, "abc-9", env) == root / LONG_DIR / "abc-9.jsonl"
     assert c.of("abc-9", LONG_CWD, env).used == 70_000
@@ -270,16 +271,16 @@ def test_both_lookups_find_a_long_cwds_transcript(projects):
 def test_a_capped_name_with_another_hash_falls_back_to_the_prefix(projects):
     root, env = projects
     other = LONG_DIR[:200] + "-zzzzzzzzzzzzz"              # another build's hash
-    (root / other).mkdir(parents=True)
-    (root / other / "abc-8.jsonl").write_text(row(10) + "\n", encoding="utf-8")
-    (root / (LONG_DIR[:199] + "X-lzn9wp")).mkdir()       # differs inside the prefix: not ours
-    (root / (LONG_DIR[:199] + "X-lzn9wp") / "abc-7.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / other)
+    write_text(root / other / "abc-8.jsonl", row(10) + "\n")
+    mkdirs(root / (LONG_DIR[:199] + "X-lzn9wp"))       # differs inside the prefix: not ours
+    write_text(root / (LONG_DIR[:199] + "X-lzn9wp") / "abc-7.jsonl", row(10) + "\n")
     assert c.newest_transcript(LONG_CWD, env) == root / other / "abc-8.jsonl"
     # the direct lookup uses the prefix too, before the every-project glob,
     # which would take this newer namesake elsewhere instead
     import os
-    (root / "elsewhere").mkdir()
-    (root / "elsewhere" / "abc-8.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / "elsewhere")
+    write_text(root / "elsewhere" / "abc-8.jsonl", row(10) + "\n")
     os.utime(root / other / "abc-8.jsonl", (1, 1))
     assert c.transcript_path(LONG_CWD, "abc-8", env) == root / other / "abc-8.jsonl"
     assert c.transcript_path("/moved", "abc-8", env) == root / "elsewhere" / "abc-8.jsonl"
@@ -288,8 +289,8 @@ def test_a_capped_name_with_another_hash_falls_back_to_the_prefix(projects):
 def test_the_exact_name_wins_over_a_prefix_match(projects):
     root, env = projects
     for d in (LONG_DIR, LONG_DIR[:200] + "-zzzz"):
-        (root / d).mkdir(parents=True)
-        (root / d / f"{d[-4:]}.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+        mkdirs(root / d)
+        write_text(root / d / f"{d[-4:]}.jsonl", row(10) + "\n")
     assert c.newest_transcript(LONG_CWD, env) == root / LONG_DIR / "n9wp.jsonl"
 
 
@@ -297,15 +298,15 @@ def test_the_prefix_is_a_string_not_a_glob_pattern(projects):
     root, env = projects
     cwd = "/" + "[x]*" * 60                             # glob metacharacters, 241 chars
     name = c.encode_dir(cwd)[:200] + "-other"
-    (root / name).mkdir(parents=True)
-    (root / name / "s.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / name)
+    write_text(root / name / "s.jsonl", row(10) + "\n")
     assert c.newest_transcript(cwd, env) == root / name / "s.jsonl"
 
 
 def test_a_short_cwd_never_falls_back_to_a_prefix(projects):
     root, env = projects
-    (root / "-w-elsewhere").mkdir(parents=True)
-    (root / "-w-elsewhere" / "s.jsonl").write_text(row(10) + "\n", encoding="utf-8")
+    mkdirs(root / "-w-elsewhere")
+    write_text(root / "-w-elsewhere" / "s.jsonl", row(10) + "\n")
     assert c.newest_transcript("/w", env) is None
     assert c.newest_transcript("/missing", {"CLAUDE_PROJECTS_DIR": str(root / "none")}) is None
 

@@ -139,7 +139,7 @@ def test_agent_name_is_its_home(capsys, tmp_path):
     assert (code, err) == (0, "")
     assert out == f"{settings.agent_home('alice', env)}\n"
     leaf = run(capsys, "agent", env=env)[1]
-    assert out == leaf.rstrip("\n") + "/home/alice\n"
+    assert out == leaf.rstrip("\n") + os.sep + "home" + os.sep + "alice\n"
     assert out == f"{tmp_path / '.session/agent/home/alice'}\n"
 
 
@@ -690,7 +690,8 @@ def test_existing_json_shapes_are_byte_identical(capsys, tmp_path, argv):
         (tmp_path / rel).mkdir(parents=True)
     code, out, err = run(capsys, *argv, env=env_for(tmp_path))
     assert (code, err) == (0, "")
-    assert out == GOLDEN[argv].replace("{H}", str(tmp_path))
+    # Windows prints its own separators (JSON-escaped, doubled): read them as "/".
+    assert out.replace("\\\\", "/") == GOLDEN[argv].replace("{H}", tmp_path.as_posix())
 
 
 # --- the table, for a person -----------------------------------------------------------------
