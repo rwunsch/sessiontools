@@ -155,7 +155,7 @@ def test_a_failed_write_prints_the_could_not_write_line_and_exits_1(capsys):
     assert line.endswith("; the previous file is unchanged")
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root writes through 0500")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) writes through 0500")
 def test_a_failed_write_leaves_the_previous_file_intact(capsys):
     assert run(["declare"], capsys)[0] == 0
     before = web_json().read_bytes()

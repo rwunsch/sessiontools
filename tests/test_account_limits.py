@@ -315,7 +315,7 @@ def test_no_file_at_the_path(down, capsys):
     _unusable(down, f"no file at {down.path}", capsys)
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a mode-000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads a mode-000 file")
 def test_an_unreadable_file(down, capsys):
     down.write(gauge())
     down.path.chmod(0)

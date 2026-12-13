@@ -126,7 +126,7 @@ def store(tmp_path) -> Path:
 # such a folder must say UNKNOWN on every version, never PASS.
 
 needs_non_root = pytest.mark.skipif(
-    getattr(os, "geteuid", lambda: -1)() == 0,
+    getattr(os, "geteuid", lambda: 0)() == 0,
     reason="NOT TESTED as root: root searches a mode 000 folder, so none can be built")
 
 

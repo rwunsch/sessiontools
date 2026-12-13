@@ -468,7 +468,7 @@ def test_log_switch_off_writes_nothing(base, word):
     assert not log.exists()
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root writes through a read-only dir")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) writes through a read-only dir")
 def test_log_dir_read_only_still_renders(base):
     root, env = base
     d = log_dir(env)

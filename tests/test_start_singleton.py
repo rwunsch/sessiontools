@@ -631,7 +631,7 @@ def test_unwritable_state_dir_starts_plain(tmp_path, macos, work):
     assert launch.agent.name == "" and "could not be opened" in line
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads a 0000 file")
 def test_unreadable_claim_starts_plain(tmp_path, macos, work):
     """Permission denied is a check that cannot run, not a stale claim."""
     env = seat_env(tmp_path)

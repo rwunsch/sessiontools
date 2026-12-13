@@ -295,7 +295,7 @@ def locked(home):
         path.chmod(0o700)
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads through a mode")
 @pytest.mark.parametrize("verb", ["list", "status", "add"])
 def test_an_unsearchable_old_folder_is_exit_5_naming_it_never_absent(home, locked, verb):
     put_registry(old(home), "oldone")
@@ -308,7 +308,7 @@ def test_an_unsearchable_old_folder_is_exit_5_naming_it_never_absent(home, locke
     assert "no accounts registered" not in out
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads through a mode")
 def test_an_unsearchable_new_parent_is_exit_5_naming_it(home, locked):
     put_registry(new(home), "newone")
     locked(home / ".sessionkit" / "tools")

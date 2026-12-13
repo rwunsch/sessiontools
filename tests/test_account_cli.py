@@ -653,7 +653,7 @@ def test_leakscan_walks_dirs_skips_vcs_and_symlinks_reads_binary(tmp_path):
     assert single.known == [ls.Hit(str(tmp_path / ".git" / "obj"), 1, "p")]
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a mode-000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads a mode-000 file")
 def test_leakscan_reports_an_unreadable_file_and_goes_on(tmp_path):
     shut = tmp_path / "shut"
     shut.write_text("x", encoding="utf-8")

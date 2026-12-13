@@ -1718,7 +1718,7 @@ def test_d5_a_package_folder_linked_to_another_is_read_once(tree):
     assert settings.discovered_tools()[1] == []
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a mode-000 folder")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads a mode-000 folder")
 def test_d7_a_folder_that_cannot_be_listed_is_named_and_the_rest_is_found(tree):
     locked_out, fine = pkg(tree, "extra"), pkg(tree, "other")
     schema(locked_out, ".alpha.schema.json")
@@ -1732,7 +1732,7 @@ def test_d7_a_folder_that_cannot_be_listed_is_named_and_the_rest_is_found(tree):
     assert len(notes) == 1 and notes[0].startswith(f"{locked_out}: cannot be listed")
 
 
-@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a mode-000 folder")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root (or Windows, with no modes) reads a mode-000 folder")
 def test_d7_a_kit_root_that_cannot_be_listed_is_named(tree):
     schema(pkg(tree, "extra"), ".alpha.schema.json")
     root = settings.kit_root()
