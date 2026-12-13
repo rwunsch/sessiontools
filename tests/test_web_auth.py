@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from conftest import ANCHOR
 
 from sessiontools import cli, settings
@@ -57,6 +58,7 @@ def test_the_web_dir_is_beside_settings_and_accounts_never_inside_settings(tmp_p
     assert settings.package_dir("tools", env) not in (d, *d.parents)
 
 
+@posix_modes
 def test_the_dir_is_0700_and_every_file_0600(store):
     store.pair()
     with pytest.raises(LoginRefused):
@@ -67,6 +69,7 @@ def test_the_dir_is_0700_and_every_file_0600(store):
         assert stat.S_IMODE(os.stat(p).st_mode) == 0o600, p.name
 
 
+@posix_modes
 def test_a_too_open_dir_is_tightened(store):
     store.directory.mkdir(parents=True)
     os.chmod(store.directory, 0o755)

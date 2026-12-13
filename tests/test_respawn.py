@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 
 from sessiontools import claude_code as cc
 from sessiontools import cli, hostperm, procs, respawn, settings
@@ -365,6 +366,7 @@ def test_a_first_message_file_that_is_0644_refuses(host, capsys, tmp_path):
     assert "it must be 0600" in refused(host, capsys)
 
 
+@posix_modes
 def test_a_first_message_file_that_is_0600_plans_and_is_named(host, capsys, tmp_path):
     ok = tmp_path / "ok.md"
     ok.write_text("hello", encoding="utf-8")
@@ -494,6 +496,7 @@ def test_go_logs_then_sets_remain_on_exit_then_execs_tmux_on_the_own_pane(host, 
     assert "respawning %3 on default" in capsys.readouterr().err
 
 
+@posix_modes
 def test_the_log_line_is_reaps_shape_and_the_file_is_0600(host):
     row = host.seat(SID, own=True, line="session start reviewer")
     assert host.run("--go") == 0

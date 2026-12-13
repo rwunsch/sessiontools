@@ -272,8 +272,10 @@ def test_a_duplicate_name_exits_2_untouched_and_resolves_nothing(world, capsys):
     world.assert_no_leak(*capsys.readouterr())
 
 
+@posix_modes
 @pytest.mark.parametrize("mode, why", [(0o644, "mode 0644, not 0600"),
                                        (0o640, "mode 0640, not 0600")])
+@posix_modes
 def test_a_file_source_that_is_not_private_exits_2(world, mode, why, capsys):
     loose = private_file(world.tokens_dir / "loose", synthetic_token(), mode)
     assert world.add("a", "--source", f"file:{loose}", "--no-fp") == 2

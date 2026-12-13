@@ -17,6 +17,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from start_support import launch_e2e, make_agents_root, plan_for, pretend_a_terminal
 
 from sessiontools import start
@@ -267,6 +268,7 @@ def test_a_file_with_no_marking_plans_exactly_as_required_false(tmp_path, monkey
 
 # ---------- 8. write_refusal: the guard and written-once ---------------------
 
+@posix_modes
 def test_write_refusal_writes_one_private_ignored_file(tmp_path):
     session = tmp_path / "sid"
     session.mkdir()

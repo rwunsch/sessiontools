@@ -10,6 +10,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from start_support import make_agents_root
 
 from sessiontools.start import vendor as v
@@ -335,6 +336,7 @@ def _pointer_path(pointer: str) -> str:
     return re.search(r" at (\S+) \(\d+ bytes\)", pointer).group(1)
 
 
+@posix_modes
 def test_long_initial_message_goes_to_a_planned_0600_file(tmp_path):
     from sessiontools.start.context import materialize
     text = "w" * 1025

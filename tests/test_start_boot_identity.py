@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from start_support import launch_e2e, plan_for, write_key_init_stub
 
 from sessiontools import procs
@@ -195,6 +196,7 @@ def test_a_holder_with_no_id_yet_is_named_by_pid():
 
 # ---------- the write -----------------------------------------------------------------
 
+@posix_modes
 def test_main_writes_the_block_0600_atomically(tmp_path, env):
     session = Path(env["SESSIONS_DIR"]) / SID
     session.mkdir(parents=True)

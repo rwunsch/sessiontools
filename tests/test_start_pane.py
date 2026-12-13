@@ -10,6 +10,7 @@ import shlex
 import stat
 
 import pytest
+from platform_support import posix_modes
 from start_support import make_agents_root
 
 from sessiontools import start
@@ -126,6 +127,7 @@ def env_of(tmp_path):
     return {"SESSION_STATE_DIR": str(tmp_path / "state")}
 
 
+@posix_modes
 def test_the_file_is_0600_in_a_0700_dir_and_never_overwritten(tmp_path):
     path = pane.write_message_file("review the auth", "t0k", env_of(tmp_path))
     assert path == pane.message_file_path("t0k", env_of(tmp_path))

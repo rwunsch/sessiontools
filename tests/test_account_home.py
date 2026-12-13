@@ -150,6 +150,7 @@ def test_an_existing_folder_keeps_its_mode(home):
     assert mode(new(home)) == 0o700
 
 
+@posix_modes
 def test_the_ledger_and_a_backup_make_their_folders_0700_and_files_0600(home):
     from datetime import UTC, datetime
     u.append_ledger(u.config_dir(home) / u.LEDGER_NAME, {"to": "a"})

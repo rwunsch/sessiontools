@@ -35,7 +35,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from platform_support import have_tmux
+from platform_support import have_tmux, posix_modes
 from start_support import (
     FIXTURES,
     STUB_SID,
@@ -501,6 +501,7 @@ def test_the_outer_launcher_mints_nothing_and_hands_off_the_entered_line(
     assert capsys.readouterr().out.strip().endswith("-- session id minted in the pane")
 
 
+@posix_modes
 def test_bare_words_go_to_a_0600_file_never_the_pane_line(tmp_path, monkeypatch, capsys):
     """Ruling 7: `ps` is world-readable and a pane_start_command lives as
     long as its pane. The words move to `<state>/launches/<token>/`, a 0700

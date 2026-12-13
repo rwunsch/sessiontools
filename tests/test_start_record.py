@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from start_support import launch_e2e, plan_for, recorded_argv, write_key_init_stub
 from test_start_placement import pane_ran, tmux_launch_e2e, window_id_of
 
@@ -134,6 +135,7 @@ def write(tmp_path: Path, environ: dict | None = None, **kwargs) -> str | None:
                         **kwargs)
 
 
+@posix_modes
 def test_the_record_is_0700_dir_and_0600_files(tmp_path):
     directory = write(tmp_path, start_command="session start scout", work_dir="/w",
                       files=[("agent-file", "/a/scout.md")])
