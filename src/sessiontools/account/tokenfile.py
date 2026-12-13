@@ -328,11 +328,12 @@ class TokenFile:
             raise TokenFileError(f"could not replace {target} "
                                  f"({error.strerror or type(error).__name__})") from None
         try:
-            dfd = os.open(target.parent, os.O_RDONLY)
-            try:
-                os.fsync(dfd)
-            finally:
-                os.close(dfd)
+            if hostperm.can_fsync_dir():
+                dfd = os.open(target.parent, os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
         except OSError as error:
             raise TokenFileError(f"{target} was replaced, but its directory could not be "
                                  f"synced ({error.strerror or type(error).__name__})") from None

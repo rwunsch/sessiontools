@@ -127,7 +127,7 @@ class Rig:
         return path
 
     def env(self, **extra) -> dict:
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+        env = {"PATH": f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(self.root),
                "SESSIONS_DIR": str(self.root / ".session" / "sessions"),
                "CLAUDE_CODE_SESSION_ID": SID, "CLAUDE_PID": str(os.getpid())}
         env.update(extra)
@@ -1015,7 +1015,7 @@ def test_the_ancestor_walk_reads_ps_basenames():
 def test_arm_plays_the_settings_sound_after_its_delay_and_end_stops_it(rig, monkeypatch):
     rig.settings(delay=0.2)
     # The waiter inherits this process's env, so the fake `afplay` is found first.
-    monkeypatch.setenv("PATH", f"{rig.bin}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{rig.bin}{os.pathsep}/usr/bin{os.pathsep}/bin")
     env = rig.env()
     assert busy.arm({"session_id": SID}, env) is not None
     assert until(lambda: pids(rig.mark))
@@ -1458,7 +1458,7 @@ def seat(rig, monkeypatch, pid: int | None = None) -> dict:
     (side / "seat.json").write_text(json.dumps({
         "sessionId": SID, "status": "busy", "updatedAt": time.time() * 1000,
         "pid": os.getpid() if pid is None else pid}), encoding="utf-8")
-    monkeypatch.setenv("PATH", f"{rig.bin}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{rig.bin}{os.pathsep}/usr/bin{os.pathsep}/bin")
     monkeypatch.setenv("SESSION_SIDECAR_DIR", str(side))
     return rig.env(SESSION_SIDECAR_DIR=str(side))
 
@@ -1938,7 +1938,7 @@ def test_stop_run_mouth_killed_by_a_signal_is_not_followed_by_afplay(st, sig):
 
 def test_stop_run_mouth_that_cannot_exec_falls_back_to_afplay_once(st, monkeypatch):
     st.mouth_cannot_exec()
-    monkeypatch.setenv("PATH", f"{st.rig.bin}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{st.rig.bin}{os.pathsep}/usr/bin{os.pathsep}/bin")
     assert busy.stop_run(st.file, ("mouth",), (str(st.short),)) == "player"
     assert st.afplay_calls() == [str(st.file)]
 

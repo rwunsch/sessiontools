@@ -29,7 +29,6 @@ import json
 import os
 import re
 import secrets
-import shutil
 import stat
 import subprocess
 import sys
@@ -37,6 +36,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import have_tmux
 from start_support import walled_bin
 from test_start_placement import e2e_env, private_env
 from test_start_singleton import message_stub
@@ -46,7 +46,7 @@ from sessiontools.start import default_seat
 from sessiontools.start import pane as _pane
 from sessiontools.start.record import parse_command, render_command
 
-pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+pytestmark = pytest.mark.skipif(not have_tmux(), reason="needs tmux")
 
 TIMEOUT = 30
 

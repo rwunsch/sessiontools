@@ -7,6 +7,7 @@ acts on a POSIX host.
 - `posix_only_reason(args, kwargs)`: why a subprocess call cannot start on
   Windows because it names a POSIX-only program, or None. `conftest.py` calls it
   for every `Popen` on Windows and skips the test when it answers.
+- `have_tmux()`: whether the tmux tests can run (see its docstring).
 - `posix_modes`: marker for a test that asserts file modes or owners, which
   Windows has not (`stat` there knows the read-only bit alone).
 - `mkfifo(path)` and `utime_nofollow(path, times)`: `os.mkfifo` (a skip where there
@@ -79,6 +80,13 @@ def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
     if argv0 in POSIX_TOOLS and shutil.which(argv0, path=path) is None:
         return f"runs {argv0}, a POSIX program that Windows has not"
     return None
+
+
+def have_tmux() -> bool:
+    """A tmux this product drives is installed: tmux on PATH, on a host with
+    user ids. Windows has no native tmux (the product's own `tmux.sockets`
+    answers [] there), so a tmux that an MSYS install puts on PATH is not one."""
+    return shutil.which("tmux") is not None and hasattr(os, "getuid")
 
 
 def mkfifo(path: str | os.PathLike[str], mode: int = 0o666) -> None:

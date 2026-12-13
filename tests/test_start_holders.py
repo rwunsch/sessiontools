@@ -17,13 +17,13 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from platform_support import have_tmux
 from start_support import (
     TIMEOUT_S,
     at_a_terminal,
@@ -149,7 +149,7 @@ def next_window_id() -> int:
     return int(probe.removeprefix("@"))
 
 
-@pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux not installed")
+@pytest.mark.skipif(not have_tmux(), reason="tmux not installed")
 def test_a_tmux_placement_is_refused_before_any_window_opens(tmp_path, sidecars):
     """On the conftest's PRIVATE server (TMUX_TMPDIR, TMUX unset) only."""
     assert "TMUX" not in os.environ and os.environ["TMUX_TMPDIR"]

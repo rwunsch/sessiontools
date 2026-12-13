@@ -513,7 +513,7 @@ def test_a_hook_dir_without_the_picker_is_silent(tmp_path, pybin):
     (hooks / "session-dir.sh").write_text(SESSION_DIR_SH.read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / "plugin" / "src").symlink_to(ROOT / "src")
     over = transcript(tmp_path, FAR_OVER)
-    full = {**on(tmp_path, "1"), "PATH": f"{pybin}:/usr/bin:/bin",
+    full = {**on(tmp_path, "1"), "PATH": f"{pybin}{os.pathsep}/usr/bin{os.pathsep}/bin",
             "CLAUDE_CODE_SESSION_ID": SID}
     result = subprocess.run(["/bin/sh", str(shim)], input=json.dumps(payload(over)),
                             env=full, capture_output=True, text=True, timeout=30,

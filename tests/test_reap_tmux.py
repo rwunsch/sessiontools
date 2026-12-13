@@ -21,7 +21,6 @@ import json
 import os
 import secrets
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -30,11 +29,12 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import have_tmux
 from test_reap import git, task_dir
 
 from sessiontools import listing, pane_state, procs, reap, turn
 
-pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+pytestmark = pytest.mark.skipif(not have_tmux(), reason="needs tmux")
 
 FAKE_CLAUDE = textwrap.dedent("""\
     import json, os, signal, subprocess, sys, time

@@ -35,6 +35,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from platform_support import have_tmux
 from start_support import (
     FIXTURES,
     STUB_SID,
@@ -728,7 +729,7 @@ def tmux_in(*arguments: str) -> subprocess.CompletedProcess:
 #: export shape: env -i, PATH=/usr/bin:/bin:/usr/sbin:/sbin); one that calls
 #: `tmux_in` would raise FileNotFoundError there, so it skips instead.
 needs_tmux = pytest.mark.skipif(
-    shutil.which("tmux") is None,
+    not have_tmux(),
     reason="tmux not on PATH: tmux is a prerequisite for session start placement")
 
 
@@ -1200,7 +1201,7 @@ def require_remain_on_exit_failed() -> None:
     VALUE, not `tmux -V`, on a throwaway server inside the test's wall:
     tmux 3.8 accepts it (measured); a tmux without it answers `unknown
     value`, and the placement then degrades loudly (see the fake-tmux test)."""
-    if shutil.which("tmux") is None:
+    if not have_tmux():
         pytest.skip("tmux not on PATH")
     probe = subprocess.run(
         ["tmux", "-L", "st285-probe", "-f", "/dev/null", "new-session", "-d", "sleep 5",

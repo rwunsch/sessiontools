@@ -50,7 +50,7 @@ def fence(monkeypatch, tmp_path):
     home = Path(os.environ["HOME"])
     tools = tmp_path / "tools"
     tmux = executable(tools / "tmux")
-    monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(agent, "_macos", lambda: True)
     monkeypatch.setattr(agent, "POLL", 0.0)
     monkeypatch.setattr(agent, "RETRY_PAUSE", 0.0)
@@ -134,7 +134,7 @@ def test_the_fence_execs_no_launchctl_even_one_first_on_path(tmp_path, monkeypat
     marker = tmp_path / "ran"
     bin_ = tmp_path / "bin"
     executable(bin_ / "launchctl", f"#!/bin/sh\necho \"$@\" >> {marker}\n")
-    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(agent, "_macos", lambda: True)
     with pytest.raises(RuntimeError, match="fenced off"):
         agent._launchctl("bootstrap", agent._domain(), "/nonexistent.plist")
@@ -195,7 +195,7 @@ def test_log_path_is_the_tools_log_dir_under_home(tmp_path):
 
 def test_the_path_is_tmuxs_directory_then_launchds_own(fence):
     env = agent.environment(fence["tmux"])
-    assert env["PATH"].split(":") == [str(fence["tmux"].parent), "/usr/bin", "/bin",
+    assert env["PATH"].split(":") == [*str(fence["tmux"].parent).split(":"), "/usr/bin", "/bin",
                                       "/usr/sbin", "/sbin"]
     assert agent.environment(Path("/usr/bin/tmux"))["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -239,7 +239,7 @@ def test_the_program_falls_back_to_session_on_path_resolved(tmp_path, monkeypatc
     link.parent.mkdir(parents=True)
     link.symlink_to(real)
     monkeypatch.setattr(agent.sys, "executable", str(tmp_path / "elsewhere/python"))
-    monkeypatch.setenv("PATH", f"{link.parent}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{link.parent}{os.pathsep}/usr/bin{os.pathsep}/bin")
     assert agent.session_bin() == real.resolve()
 
 
@@ -885,7 +885,7 @@ def real_job(fence, monkeypatch):
         pytest.skip("needs tmux")
     if agent.session_bin() is None:
         pytest.skip("needs the `session` console script")
-    monkeypatch.setenv("PATH", f"{Path(tmux).parent}:/usr/bin:/bin")   # the real tmux, not the fake
+    monkeypatch.setenv("PATH", f"{Path(tmux).parent}{os.pathsep}/usr/bin{os.pathsep}/bin")   # the real tmux, not the fake
     procs: list[subprocess.Popen] = []
 
     def start(data):

@@ -298,7 +298,7 @@ class Hook:
         py.chmod(0o755)
 
     def env(self, **extra) -> dict:
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+        env = {"PATH": f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(self.root),
                "SESSIONS_DIR": str(self.sessions), "CLAUDE_CODE_SESSION_ID": SID,
                "SESSIONTOOLS_HOOK_TURN": "on", "SESSIONTOOLS_HOOK_BUSY": "off"}
         env.update(extra)

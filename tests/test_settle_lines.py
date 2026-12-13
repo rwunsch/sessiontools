@@ -319,7 +319,7 @@ def test_the_agent_override_through_the_real_shim(tree):
     stub.chmod(0o755)
     body = {"session_id": SID, "transcript_path": str(path), "hook_event_name": "PostToolBatch"}
     result = subprocess.run(["/bin/sh", str(SHIM)], input=json.dumps(body),
-                            env={**env_of(tree), "PATH": f"{bindir}:/usr/bin:/bin",
+                            env={**env_of(tree), "PATH": f"{bindir}{os.pathsep}/usr/bin{os.pathsep}/bin",
                                  "CLAUDE_CODE_SESSION_ID": SID},
                             capture_output=True, text=True, timeout=30, check=False)
     assert (result.returncode, result.stderr) == (0, "")

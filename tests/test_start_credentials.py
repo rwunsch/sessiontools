@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import have_tmux
 from start_support import plan_for
 
 from sessiontools import tmux as _tmux
@@ -82,7 +83,7 @@ def _pane_sees(socket_dir: str, client_env: dict, name: str) -> str:
     pytest.fail("the pane never wrote what it held")
 
 
-@pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux is not installed")
+@pytest.mark.skipif(not have_tmux(), reason="tmux is not installed")
 @pytest.mark.parametrize("name", sorted(CREDENTIALS))
 def test_a_server_born_by_ensure_session_hands_no_credential_to_a_later_pane(
         monkeypatch, name):

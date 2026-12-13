@@ -170,7 +170,7 @@ def test_the_fence_execs_no_launchctl_even_one_first_on_path(tmp_path, monkeypat
     exe = bin_ / "launchctl"
     exe.write_text(f"#!/bin/sh\necho \"$@\" >> {marker}\n", encoding="utf-8")
     exe.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(agent, "_macos", lambda: True)
     with pytest.raises(RuntimeError, match="fenced off"):
         agent._launchctl("bootstrap", agent._domain(), "/nonexistent.plist")

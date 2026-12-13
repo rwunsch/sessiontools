@@ -542,7 +542,7 @@ def test_a_dry_run_names_secrets_and_calls_no_backend(tmp_path):
     result, record, _work = launch_e2e(
         tmp_path, "--dry-run", "scout",
         front_matter="environment:\n  secrets:\n    DEMO_TOKEN: pass:demo/token\n",
-        extra_env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
+        extra_env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
     assert result.returncode == 0, result.stderr
     assert not called.exists() and not (record / "argv").exists()
     assert "DEMO_TOKEN  <- pass:demo/token" in result.stdout

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import stat
 import subprocess
@@ -97,7 +98,7 @@ def shim(body, py: Path, path: str, **env_more: str) -> subprocess.CompletedProc
 def gnu_first(tmp_path, bins):
     """Run the shim with GNU sed first on PATH: returns run(command_or_body)."""
     py, mark = marked_python(tmp_path)
-    path = f"{bins['gnu']}:/usr/bin:/bin"
+    path = f"{bins['gnu']}{os.pathsep}/usr/bin{os.pathsep}/bin"
 
     def run(body, raw=False, **env_more):
         if isinstance(body, str) and not raw:
@@ -186,18 +187,18 @@ def test_a_path_qualified_bsd_sed_passes_while_path_sed_is_gnu(gnu_first):
 def test_a_path_qualified_gnu_sed_is_refused_whatever_path_holds(tmp_path, bins):
     py, _ = marked_python(tmp_path)
     command = f"{bins['gnu']}/sed -i '' 's/a/b/' f"
-    reason = refused(shim(bash(command), py, f"{bins['bsd']}:/usr/bin:/bin"))
+    reason = refused(shim(bash(command), py, f"{bins['bsd']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
     assert gnu_form_in(reason) == f"{bins['gnu']}/sed -i 's/a/b/' f"
 
 
 def test_a_bsd_first_host_is_never_refused(tmp_path, bins):
     py, _ = marked_python(tmp_path)
-    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), py, f"{bins['bsd']}:/usr/bin:/bin"))
+    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), py, f"{bins['bsd']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
 
 
 def test_gsed_is_gnu_without_a_probe(tmp_path, bins):
     py, _ = marked_python(tmp_path)
-    reason = refused(shim(bash("gsed -i '' 's/a/b/' f"), py, f"{bins['bsd']}:/usr/bin:/bin"))
+    reason = refused(shim(bash("gsed -i '' 's/a/b/' f"), py, f"{bins['bsd']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
     assert gnu_form_in(reason) == "gsed -i 's/a/b/' f"
 
 
@@ -218,7 +219,7 @@ def test_no_sed_on_path_passes(tmp_path):
 def test_a_probe_past_its_cap_passes(tmp_path, bins):
     py, _ = marked_python(tmp_path)
     begun = time.monotonic()
-    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), py, f"{bins['slow']}:/usr/bin:/bin"))
+    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), py, f"{bins['slow']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
     assert time.monotonic() - begun < 4.5
 
 
@@ -395,14 +396,14 @@ def test_a_payload_with_no_sed_starts_no_python(tmp_path, bins, command):
     py, mark = marked_python(tmp_path)
     body = bash(command, cwd="/tmp/work")
     body["tool_input"]["description"] = "List files"
-    assert allowed(shim(body, py, f"{bins['gnu']}:/usr/bin:/bin"))
+    assert allowed(shim(body, py, f"{bins['gnu']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
     assert starts(mark) == 0
 
 
 @pytest.mark.parametrize("command", ["sed -i 's/a/b/' f", "sed -n '1p' f", "sed -i.bak 's/x/y/' f"])
 def test_a_sed_with_no_empty_quote_pair_starts_no_python(tmp_path, bins, command):
     py, mark = marked_python(tmp_path)
-    assert allowed(shim(bash(command), py, f"{bins['gnu']}:/usr/bin:/bin"))
+    assert allowed(shim(bash(command), py, f"{bins['gnu']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
     assert starts(mark) == 0
 
 
@@ -418,7 +419,7 @@ def test_a_bsd_form_starts_python_once(gnu_first):
                          ids=["crash", "killed", "python2"])
 def test_a_failing_python_passes_silently(tmp_path, bins, body):
     fake = w(tmp_path / "bad" / "python", body)
-    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), fake, f"{bins['gnu']}:/usr/bin:/bin"))
+    assert allowed(shim(bash("sed -i '' 's/a/b/' f"), fake, f"{bins['gnu']}{os.pathsep}/usr/bin{os.pathsep}/bin"))
 
 
 def test_no_python_at_all_passes_silently(tmp_path, bins):

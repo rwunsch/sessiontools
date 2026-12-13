@@ -651,7 +651,7 @@ def test_the_turn_mark_lands_where_python_resolves_with_no_sessions_dir(tmp_path
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "python3").symlink_to(sys.executable)
-    run_env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path),
+    run_env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(tmp_path),
                "CLAUDE_CODE_SESSION_ID": SID, "SESSIONTOOLS_HOOK_TURN": "on",
                "SESSIONTOOLS_HOOK_BUSY": "off"}
     body = json.dumps({"session_id": SID, "hook_event_name": "Stop"})

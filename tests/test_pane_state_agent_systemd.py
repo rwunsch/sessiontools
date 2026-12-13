@@ -38,7 +38,7 @@ def sd(monkeypatch, tmp_path):
     monkeypatch.setenv("SESSIONPLATFORM_SERVICE_MANAGER", "systemd")
     tools = tmp_path / "tools"
     executable(tools / "tmux")
-    monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(agent, "_macos", lambda: False)
     monkeypatch.setattr(agent, "POLL", 0.0)
     monkeypatch.setattr(agent, "PROOF_WAIT", 0.2)

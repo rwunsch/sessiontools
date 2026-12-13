@@ -129,6 +129,15 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
         monkeypatch.setenv("USERPROFILE", home)
         monkeypatch.delenv("HOMEPATH", raising=False)
         monkeypatch.delenv("HOMEDRIVE", raising=False)
+        # A test that sets HOME itself means "the home": make it USERPROFILE's too.
+        set_env = monkeypatch.setenv
+
+        def setenv(name, value, prepend=None):
+            set_env(name, value, prepend)
+            if name == "HOME":
+                set_env("USERPROFILE", value)
+
+        monkeypatch.setenv = setenv
     # Claude Code's config dir follows HOME only while this is unset: a
     # caller's own would point a test at a live settings.json.
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

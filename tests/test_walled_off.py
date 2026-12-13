@@ -23,13 +23,14 @@ import tempfile
 
 import conftest
 import pytest
+from platform_support import have_tmux
 from conftest import kill_private_servers
 from start_support import WALLED_STUBS, clean_env, launch_e2e, plan_for, walled_bin
 
 from sessiontools.start.environment import SESSION_IDENTITY_VARS
 from sessiontools.start.errors import LaunchError
 
-NO_TMUX = pytest.mark.skipif(shutil.which("tmux") is None, reason="no tmux")
+NO_TMUX = pytest.mark.skipif(not have_tmux(), reason="no tmux")
 KEYED = "start:\n  keyed: true\n"
 
 

@@ -329,6 +329,27 @@ def test_check_staged_refuses_a_staged_file_that_is_not_private(home):
         file.check_staged(staged, new)
 
 
+def test_commit_where_a_folder_cannot_be_opened_replaces_and_syncs_nothing(home, monkeypatch):
+    """Windows (simulated: `can_fsync_dir` False, a folder open refused) has no
+    directory fsync; the replace is still done and nothing is raised."""
+    new = synthetic_token()
+    path = token_file(home, synthetic_token() + "\n")
+    file = tf.TokenFile(path)
+    staged = file.stage(new)
+    real_open = os.open
+
+    def refuse_folders(p, flags, *args, **kwargs):
+        if Path(p).is_dir():
+            raise PermissionError(13, "Permission denied", str(p))
+        return real_open(p, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", refuse_folders)
+    monkeypatch.setattr(tf.hostperm, "can_fsync_dir", lambda: False)
+    file.commit(staged)
+    assert file.read() == new
+
+
+@posix_modes
 def test_commit_replaces_the_target_atomically_and_syncs_the_directory(home, monkeypatch):
     old, new = synthetic_token(), synthetic_token()
     path = token_file(home, old + "\n")

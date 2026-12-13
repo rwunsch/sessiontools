@@ -4,11 +4,11 @@ And `sockets()`: only the servers that answer, knocked for in-process."""
 from __future__ import annotations
 
 import os
-import shutil
 import socket
 import subprocess
 
 import pytest
+from platform_support import have_tmux
 
 from sessiontools import tmux
 
@@ -102,7 +102,7 @@ def test_answers_counts_an_unprovable_failure_as_live(monkeypatch):
     assert tmux.answers("/whatever") is True
 
 
-@pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+@pytest.mark.skipif(not have_tmux(), reason="needs tmux")
 def test_dead_sockets_fork_no_tmux_beside_a_live_scratch_server(monkeypatch):
     """N dead files plus one real scratch server in the walled TMUX_TMPDIR:
     sockets() names only the server and forks nothing; the pane index forks

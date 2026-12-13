@@ -28,8 +28,8 @@ from __future__ import annotations
 import os
 import stat
 
-__all__ = ["BINARY", "NOFOLLOW", "NONBLOCK", "launchd_domain", "mode_is", "owned_by_me",
-           "posix_perms", "uid"]
+__all__ = ["BINARY", "NOFOLLOW", "NONBLOCK", "can_fsync_dir", "launchd_domain", "mode_is",
+           "owned_by_me", "posix_perms", "uid"]
 
 NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)
 NONBLOCK: int = getattr(os, "O_NONBLOCK", 0)
@@ -54,6 +54,12 @@ def owned_by_me(info: os.stat_result) -> bool:
 def mode_is(info: os.stat_result, want: int) -> bool:
     """INFO's permission bits are exactly WANT (always True where there are none)."""
     return stat.S_IMODE(info.st_mode) == want if hasattr(os, "getuid") else True
+
+
+def can_fsync_dir() -> bool:
+    """A directory can be opened and fsynced to make a rename in it durable. Not on
+    Windows: `os.open` of a folder is refused there, and NTFS journals the rename."""
+    return os.name != "nt"
 
 
 def launchd_domain() -> str:

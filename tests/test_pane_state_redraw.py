@@ -19,7 +19,6 @@ import ctypes
 import os
 import secrets
 import select
-import shutil
 import struct
 import subprocess
 import sys
@@ -27,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import have_tmux
 
 # A real tmux on a pty: POSIX only (no tmux, no termios on Windows).
 fcntl = pytest.importorskip("fcntl", reason="a pty and tmux: POSIX only")
@@ -34,7 +34,7 @@ termios = pytest.importorskip("termios", reason="a pty and tmux: POSIX only")
 
 from sessiontools import turn
 
-pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+pytestmark = pytest.mark.skipif(not have_tmux(), reason="needs tmux")
 
 WATCH_SECONDS = 20.0
 CONTROL_SECONDS = 5.0           # status-interval 1: about one job a second

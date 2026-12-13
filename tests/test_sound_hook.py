@@ -370,7 +370,7 @@ class Rig:
         return path
 
     def env(self, **extra) -> dict:
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.root),
+        env = {"PATH": f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(self.root),
                "SESSIONS_DIR": str(self.sessions), "CLAUDE_CODE_SESSION_ID": SID,
                "CLAUDE_PID": str(os.getpid()), "VOICEMODE_MOUTH_DIR": str(self.mouth),
                "SESSIONTOOLS_SOUND_HOME": str(self.home),
@@ -422,7 +422,7 @@ def rig(tmp_path, monkeypatch, fake):
     # An ambient MOUTH_DIR or SESSIONVOICE_HOME would win over the rig's dir.
     for name in ("MOUTH_DIR", "SESSIONVOICE_HOME"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("PATH", f"{r.bin}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{r.bin}{os.pathsep}/usr/bin{os.pathsep}/bin")
     monkeypatch.setenv(engine_client.PORT_ENV, str(fake.port))
     yield r
     r.teardown()

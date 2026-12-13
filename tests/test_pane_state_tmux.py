@@ -18,7 +18,6 @@ import io
 import json
 import os
 import secrets
-import shutil
 import signal
 import subprocess
 import sys
@@ -27,10 +26,11 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import have_tmux
 
 from sessiontools import pane_state, procs, turn
 
-pytestmark = pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+pytestmark = pytest.mark.skipif(not have_tmux(), reason="needs tmux")
 
 BOUND = 2.0          # the criterion: BUSY / FREE within 2 s
 
