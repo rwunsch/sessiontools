@@ -28,13 +28,16 @@ import shutil
 import signal
 import subprocess
 import sys
-import termios
 import textwrap
 import threading
 import time
 from pathlib import Path
 
 import pytest
+
+# setup-token is driven through a pty here: POSIX only. Windows needs its own console
+# route (ConPTY) before this flow can run there; until then the flow is not offered.
+termios = pytest.importorskip("termios", reason="setup-token on a pty: POSIX only for now")
 
 from sessiontools.account import registry as reg
 from sessiontools.account import setuptoken as st

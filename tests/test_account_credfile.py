@@ -112,7 +112,7 @@ def test_a_directory_is_refused_exit_5(cred):
     assert caught.value.code == kc.EXIT_KEYCHAIN
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
 def test_an_unreadable_file_is_exit_5_and_shows_no_content(cred):
     token = synthetic_token()
     cred.write_bytes(item(token))

@@ -283,7 +283,7 @@ def locked():
         path.chmod(0o700)
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
 def test_an_unsearchable_config_folder_is_exit_6_never_nothing_to_move(home, locked):
     populate(home)
     locked(home / ".config")
@@ -292,7 +292,7 @@ def test_an_unsearchable_config_folder_is_exit_6_never_nothing_to_move(home, loc
     assert str(old(home)) in err and "never read as absent" in err
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
 def test_an_unlistable_old_folder_is_exit_6(home, locked):
     populate(home)
     locked(old(home), 0o300)                                     # search, no read
@@ -300,7 +300,7 @@ def test_an_unlistable_old_folder_is_exit_6(home, locked):
     assert code == 6 and "could not be listed" in err
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
 def test_an_unreadable_file_is_exit_6_and_nothing_moves(home, locked):
     populate(home)
     locked(old(home) / "host-ledger.jsonl")
@@ -309,7 +309,7 @@ def test_an_unreadable_file_is_exit_6_and_nothing_moves(home, locked):
     assert old(home).is_dir() and not (home / ".sessionkit").exists()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads through a mode")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads through a mode")
 def test_an_unsearchable_new_parent_is_exit_6(home, locked):
     populate(home)
     (home / ".sessionkit" / "tools").mkdir(parents=True)

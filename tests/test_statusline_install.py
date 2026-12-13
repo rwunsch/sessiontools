@@ -672,7 +672,7 @@ def test_read_back_catches_a_script_that_did_not_land(env, capsys, monkeypatch):
     assert code == 4 and "NOT installed" in err
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through a read-only dir")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root writes through a read-only dir")
 def test_a_backup_that_cannot_land_replaces_nothing(env, capsys):
     env.write_settings({"statusLine": OURS})
     edited = sl.stamped() + b"# my edit\n"

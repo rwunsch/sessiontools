@@ -369,7 +369,7 @@ def test_a_payload_that_is_not_an_object_is_silent(tmp_path, pybin):
 
 
 def test_an_unreadable_transcript_is_ctx_question_mark(tmp_path):
-    if os.geteuid() == 0:
+    if getattr(os, "geteuid", lambda: -1)() == 0:
         pytest.skip("root reads a mode-0 file")
     locked = transcript(tmp_path, 182_000, name="locked")
     locked.chmod(0)

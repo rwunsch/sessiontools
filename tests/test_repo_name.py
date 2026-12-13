@@ -117,7 +117,7 @@ def test_repo_name_forks_no_git(world, no_git_fork):
     assert no_git_fork == []
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root enters any folder")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root enters any folder")
 def test_unenterable_cwd_inside_a_repo_is_its_basename(world):
     locked = world / "outer-repo" / "sub" / "locked"
     locked.mkdir()
@@ -150,7 +150,7 @@ def test_a_broken_dot_git_file_is_no_repo(world, content):
     assert listing.repo_name(str(broken)) == rev_parse(broken) == "broken"
 
 
-@pytest.mark.skipif(os.geteuid() == 0,
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0,
                     reason="NOT TESTED as root: root searches a mode 000 folder, so none can be built")
 def test_a_dot_git_file_whose_target_cannot_be_stat_ed_is_no_repo(world):
     """git fails at a `.git` file whose gitdir it cannot reach (rev-parse

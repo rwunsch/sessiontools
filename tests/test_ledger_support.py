@@ -34,7 +34,11 @@ from __future__ import annotations
 
 import json
 import os
-import pwd
+
+try:
+    import pwd
+except ImportError:  # Windows: no passwd database; the real home is USERPROFILE's
+    pwd = None
 import shutil
 import subprocess
 from collections.abc import Mapping
@@ -61,7 +65,7 @@ def passwd_home() -> Path | None:
     """This uid's home from the passwd database: where `HOME` pointed before
     any redirect. None when the uid has no entry."""
     try:
-        return Path(pwd.getpwuid(os.getuid()).pw_dir)
+        return Path(pwd.getpwuid(os.getuid()).pw_dir if pwd else os.path.expanduser("~"))
     except (KeyError, OSError):
         return None
 

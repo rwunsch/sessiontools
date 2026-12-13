@@ -129,7 +129,7 @@ def test_a_directory_is_not_a_sound_file(tree, wav):
     assert busy.config(SID) is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 000 file")
 def test_an_unreadable_file_is_silent(tree, wav):
     w(session_file(tree), on(wav))
     wav.chmod(0)
@@ -536,7 +536,7 @@ def test_stop_file_may_not_be_a_directory(tree, wav):
     assert busy.stop_config(SID) is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 000 file")
 def test_an_unreadable_stop_file_is_silent(tree, wav):
     w(session_file(tree), stop_on(wav))
     wav.chmod(0o000)

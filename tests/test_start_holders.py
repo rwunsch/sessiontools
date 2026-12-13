@@ -515,7 +515,7 @@ def test_an_unparseable_claim_is_stale(tmp_path, text):
     assert holders.read_claim("scout", env) is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
 def test_an_unreadable_claim_is_a_failure_to_measure(tmp_path):
     """Permission denied is not stale (r4 N4): it raises, and the caller
     reads it as a check that could not run."""
@@ -796,7 +796,7 @@ def test_two_simultaneous_launches_give_one_holder_and_one_refusal(tmp_path, sid
 
 # ---------- ST-260: fail OPEN, loudly, when the claim cannot be had ----------------
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
 def test_an_unreadable_claim_warns_once_and_launches(tmp_path, sidecars):
     env = _run_env(tmp_path, sidecars)
     _lock, path = holders.claim_paths("scout", env)
@@ -826,7 +826,7 @@ def test_a_lock_that_cannot_be_opened_warns_once_and_launches(tmp_path, sidecars
     assert holders.read_claim("scout", env) is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes a 0500 dir")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root writes a 0500 dir")
 def test_an_unwritable_claim_warns_once_and_launches(tmp_path, sidecars):
     env = _run_env(tmp_path, sidecars)
     lock, _claim = holders.claim_paths("scout", env)

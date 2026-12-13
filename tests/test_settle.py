@@ -304,7 +304,7 @@ def test_a_failed_read_is_silent(tmp_path, pybin):
         "", "garbage", "[1, 2]", "null", '"a string"', "{",
         json.dumps({"transcript_path": 7, "session_id": 9}),
     ]
-    if os.geteuid() != 0:
+    if getattr(os, "geteuid", lambda: -1)() != 0:
         cases.append(payload(unreadable))
     for body in cases:
         assert_silent(run_shim(body, {**env, "CLAUDE_PROJECTS_DIR": str(tmp_path / "p")},

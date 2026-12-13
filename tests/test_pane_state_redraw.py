@@ -16,7 +16,6 @@ same sampler must see children appear: the instrument can see a spawn.
 from __future__ import annotations
 
 import ctypes
-import fcntl
 import os
 import secrets
 import select
@@ -24,11 +23,14 @@ import shutil
 import struct
 import subprocess
 import sys
-import termios
 import time
 from pathlib import Path
 
 import pytest
+
+# A real tmux on a pty: POSIX only (no tmux, no termios on Windows).
+fcntl = pytest.importorskip("fcntl", reason="a pty and tmux: POSIX only")
+termios = pytest.importorskip("termios", reason="a pty and tmux: POSIX only")
 
 from sessiontools import turn
 

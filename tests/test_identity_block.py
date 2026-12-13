@@ -157,7 +157,7 @@ def test_a_many_way_ambiguous_short_id_is_still_one_line(root):
     assert_one_line(err)
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
 def test_an_unreadable_block_is_a_fault_not_no_block(root):
     path = write(root, SID)
     path.chmod(0)

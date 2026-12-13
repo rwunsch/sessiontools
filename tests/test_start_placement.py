@@ -19,7 +19,11 @@ can be verified honestly.
 from __future__ import annotations
 
 import os
-import pwd
+
+try:
+    import pwd
+except ImportError:  # Windows: no passwd database; the real home is USERPROFILE's
+    pwd = None
 import re
 import shlex
 import shutil
@@ -1152,7 +1156,7 @@ def test_pane_lifetime_keyed_agent_and_reaper_die_with_the_pane(tmp_path):
     # low 5: with HOME real for the whole launch, the server read the
     # developer's tmux.conf and ran its theme script).
     wrapper = tmp_path / "key-init-no-register"
-    real_home = pwd.getpwuid(os.getuid()).pw_dir    # the wall sets HOME to a tmp dir
+    real_home = (pwd.getpwuid(os.getuid()).pw_dir if pwd else os.path.expanduser("~"))    # the wall sets HOME to a tmp dir
     wrapper.write_text(f'#!/usr/bin/env bash\nHOME={shlex.quote(real_home)} '
                        f'exec "{REAL_KEY_INIT}" "$@" --no-register\n')
     wrapper.chmod(0o755)

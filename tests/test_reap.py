@@ -319,7 +319,7 @@ def test_an_unparsable_readme_is_keep_and_stops_the_walk(tmp_path, text):
     assert v.why.startswith("task README unreadable (") and v.task is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0,
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0,
                     reason="NOT TESTED as root: root searches a mode 000 folder, so none can be built")
 def test_a_readme_that_cannot_be_stat_ed_stops_the_walk(tmp_path):
     """From 3.14 `Path.is_file()` returns False for a README it cannot stat;

@@ -23,7 +23,11 @@ from __future__ import annotations
 import itertools
 import json
 import os
-import pwd
+
+try:
+    import pwd
+except ImportError:  # Windows: no passwd database; the real home is USERPROFILE's
+    pwd = None
 import re
 import shutil
 import signal
@@ -1257,7 +1261,7 @@ def test_live_a_mouth_that_turns_protected_after_arm_holds_silence(live, world):
 def fake_home() -> Path:
     """conftest's fresh HOME, never the account's real one."""
     home = Path(os.environ["HOME"])
-    assert home != Path(pwd.getpwuid(os.getuid()).pw_dir), "HOME is the real home"
+    assert home != Path(pwd.getpwuid(os.getuid()).pw_dir if pwd else os.path.expanduser("~")), "HOME is the real home"
     return home
 
 

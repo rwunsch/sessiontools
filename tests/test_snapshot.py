@@ -7,7 +7,6 @@ processes."""
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import stat
@@ -19,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from sessionplatform import locks as fcntl  # the lock the product takes, on every OS
 from settings_support import host
 from test_listing import NOW, fleet  # noqa: F401 - the fixture, reused
 

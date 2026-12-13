@@ -194,7 +194,7 @@ def test_no_config_dir_at_all_is_none(tmp_path):
                                 {"HOME": str(tmp_path / "nowhere")}) is None
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a 0000 file")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a 0000 file")
 def test_unreadable_is_none(tmp_path):
     home = home_with(tmp_path)
     path = home / ".claude" / "CLAUDE.md"

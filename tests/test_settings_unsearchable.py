@@ -29,7 +29,7 @@ SID = "5e7a1d0c-0000-4210-8000-000000000210"
 VALUE = {"sendmail": "/usr/sbin/sendmail"}
 
 needs_non_root = pytest.mark.skipif(
-    os.geteuid() == 0,
+    getattr(os, "geteuid", lambda: -1)() == 0,
     reason="NOT TESTED as root: root searches a mode r-- folder, so none can be built")
 
 
