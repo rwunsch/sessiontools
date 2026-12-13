@@ -7,7 +7,7 @@ so the checks name paths that do not exist here.
 from __future__ import annotations
 
 
-from platform_support import mkdirs, posix_only_reason, write_text
+from platform_support import executable_script_reason, mkdirs, posix_only_reason, write_text
 
 
 def test_a_posix_host_is_never_told_to_skip():
@@ -44,3 +44,13 @@ def test_mkdirs_and_write_text_make_the_tree_and_keep_newlines(tmp_path):
     assert write_text(target, "x\ny\n") == target
     assert target.read_bytes() == b"x\ny\n"
     assert mkdirs(tmp_path / "c" / "d") == tmp_path / "c" / "d" and (tmp_path / "c" / "d").is_dir()
+
+
+def test_making_a_hash_bang_stub_executable_is_a_windows_skip(tmp_path):
+    stub, plain = tmp_path / "stub", tmp_path / "plain"
+    stub.write_text("#!/bin/sh\n")
+    plain.write_text("data")
+    assert "makes a #! script executable" in executable_script_reason(stub, 0o755, windows=True)
+    assert executable_script_reason(stub, 0o600, windows=True) is None      # no exec bit asked
+    assert executable_script_reason(plain, 0o755, windows=True) is None     # not a script
+    assert executable_script_reason(stub, 0o755, windows=False) is None     # a POSIX host

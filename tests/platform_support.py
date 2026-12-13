@@ -7,6 +7,8 @@ acts on a POSIX host.
 - `posix_only_reason(args, kwargs)`: why a subprocess call cannot start on
   Windows because it names a POSIX-only program, or None. `conftest.py` calls it
   for every `Popen` on Windows and skips the test when it answers.
+- `executable_script_reason(path, mode)`: the same for `os.chmod` making a `#!`
+  stub executable; `conftest.py` skips the test on Windows when it answers.
 - `have_tmux()`: whether the tmux tests can run (see its docstring).
 - `posix_modes`: marker for a test that asserts file modes or owners, which
   Windows has not (`stat` there knows the read-only bit alone).
@@ -87,6 +89,16 @@ def have_tmux() -> bool:
     user ids. Windows has no native tmux (the product's own `tmux.sockets`
     answers [] there), so a tmux that an MSYS install puts on PATH is not one."""
     return shutil.which("tmux") is not None and hasattr(os, "getuid")
+
+
+def executable_script_reason(path: object, mode: int, *, windows: bool = os.name == "nt") -> str | None:
+    """Why `os.chmod(PATH, MODE)` is a test making a `#!` script executable, which
+    Windows cannot run (it has no exec bit and no `#!`): the stubs the suite puts
+    on PATH are such scripts. None on a POSIX host or for any other chmod."""
+    if not windows or not mode & 0o111 or not isinstance(path, (str, bytes, os.PathLike)):
+        return None
+    return f"makes a #! script executable ({os.fsdecode(path)}), which Windows cannot run" \
+        if _shebang(os.fsdecode(path)) else None
 
 
 def mkfifo(path: str | os.PathLike[str], mode: int = 0o666) -> None:

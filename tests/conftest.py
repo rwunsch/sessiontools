@@ -67,7 +67,7 @@ import _scanlist
 # A skipped ledger token-count gate ends the run with ONE loud banner (ST-178).
 import ledger_skip_support
 import pytest
-from platform_support import posix_only_reason
+from platform_support import executable_script_reason, posix_only_reason
 from start_support import WALLED_BIN, WALLED_STUBS
 
 from sessiontools import busy, settings
@@ -89,9 +89,9 @@ def pytest_terminal_summary(terminalreporter) -> None:
 
 @pytest.fixture(autouse=True)
 def _posix_programs_skip_on_windows(monkeypatch):
-    """On Windows, a test that starts `/bin/sh`, `true`, `sleep` or a `#!` script
-    is skipped, naming it, instead of failing with WinError 2 or 193. Nothing
-    happens on a POSIX host."""
+    """On Windows, a test that starts `/bin/sh`, `true`, `sleep` or a `#!` script,
+    or makes a `#!` stub executable, is skipped, naming it, instead of failing with
+    WinError 2 or 193 or a "not on PATH". Nothing happens on a POSIX host."""
     if os.name != "nt":
         return
     real = subprocess.Popen.__init__
@@ -103,6 +103,15 @@ def _posix_programs_skip_on_windows(monkeypatch):
         real(self, *args, **kwargs)
 
     monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
+    real_chmod = os.chmod
+
+    def chmod(path, mode, *args, **kwargs):
+        why = executable_script_reason(path, mode)
+        if why is not None:
+            pytest.skip(why)
+        real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", chmod)
 
 
 @pytest.fixture(autouse=True)

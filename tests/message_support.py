@@ -15,6 +15,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 #: Exit 0 and the box's folder when ROOT/NAME is a directory; else
 #: sessionmail's own no-box answer (exit 2, no usage lines). Any other
 #: call is a usage error, as click says one.
@@ -41,6 +43,8 @@ exit 2
 
 
 def _write(stubs: Path, body: str, log: bool = True, **fields: str) -> Path:
+    if os.name == "nt":
+        pytest.skip("the `message` stub is a #! shell script: Windows cannot put one on PATH")
     stubs.mkdir(parents=True, exist_ok=True)
     stub = stubs / "message"
     calls_file = stubs / "message.calls" if log else os.devnull
