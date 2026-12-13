@@ -67,7 +67,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sessiontools import settings
+from sessiontools import hostperm, settings
 from sessiontools.listing import Row
 from sessiontools.procs import Proc
 
@@ -174,7 +174,7 @@ def socket_dir(environ: Mapping[str, str]) -> str:
     """tmux's socket folder, the one `tmux.sockets` reads: every `-L` name
     is a file in it."""
     base = environ.get("TMUX_TMPDIR") or "/tmp"
-    return os.path.realpath(os.path.join(base, f"tmux-{os.getuid()}"))
+    return os.path.realpath(os.path.join(base, f"tmux-{hostperm.uid() or 0}"))
 
 
 def socket_path(name: str, environ: Mapping[str, str]) -> str:
@@ -480,7 +480,7 @@ def open_log(path: str) -> int:
     an act that kills its own caller leaves no other trace."""
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | hostperm.NOFOLLOW | hostperm.BINARY, 0o600)
     except OSError as error:
         raise Refused(f"{path} cannot be written ({error.strerror or error}): --go refused, "
                       "the pane is untouched") from None

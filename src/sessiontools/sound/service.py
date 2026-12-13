@@ -62,7 +62,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
-from sessiontools import service_file, settings, sound
+from sessiontools import hostperm, service_file, settings, sound
 
 #: The launchd label: the one constant. The plist's name, the launchctl
 #: target, the plist's Label and the help text all derive from it.
@@ -216,7 +216,7 @@ def _launchctl(*a: str) -> subprocess.CompletedProcess:
 
 
 def _domain() -> str:
-    return f"gui/{os.getuid()}"
+    return hostperm.launchd_domain()
 
 
 def _target(label: str | None = None) -> str:

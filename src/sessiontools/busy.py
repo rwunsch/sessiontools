@@ -130,7 +130,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sessiontools import settings
+from sessiontools import hostperm, settings
 try:
     from sessionplatform import procs
 except ImportError:  # run by PATH's python3 (hooks/busy-sound) with no install: POSIX,
@@ -990,7 +990,7 @@ def _pid_live(path: Path) -> bool:
     cannot hang the hook; the fstat of that descriptor decides the kind. A
     link is followed, as the engine's `pidFileLive` does."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | hostperm.NONBLOCK | hostperm.BINARY)
     except FileNotFoundError:
         return False
     except OSError:

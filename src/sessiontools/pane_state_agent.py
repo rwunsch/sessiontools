@@ -92,7 +92,7 @@ from pathlib import Path
 from sessionplatform.services import Failed, JobSpec, SystemdUser, Unreachable, render_unit
 from sessionplatform.services.systemd import unit_name
 
-from sessiontools import pane_state, service_file, service_manager, settings
+from sessiontools import hostperm, pane_state, service_file, service_manager, settings
 
 #: The launchd label: the one constant. The plist's name, the launchctl
 #: target, the plist's Label and the help text all derive from it, so a
@@ -252,7 +252,7 @@ def _launchctl(*a: str) -> subprocess.CompletedProcess:
 
 
 def _domain() -> str:
-    return f"gui/{os.getuid()}"
+    return hostperm.launchd_domain()
 
 
 def _target(label: str | None = None) -> str:

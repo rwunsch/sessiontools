@@ -76,6 +76,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from sessiontools import hostperm
+
 #: The session cookie's name. Rooms never see it (the proxy strips it).
 COOKIE_NAME = "kit_session"
 #: A session's life, and the cookie's Max-Age: 30 days.
@@ -186,15 +188,15 @@ class Store:
         st = os.lstat(d)
         if not stat.S_ISDIR(st.st_mode):
             raise AuthError(f"{d}: not a directory; refusing it")
-        if st.st_uid != os.getuid():
+        if not hostperm.owned_by_me(st):
             raise AuthError(f"{d}: owned by uid {st.st_uid}, not this user; refusing it")
-        if stat.S_IMODE(st.st_mode) != 0o700:
+        if not hostperm.mode_is(st, 0o700):
             os.chmod(d, 0o700)
 
     @contextlib.contextmanager
     def _locked(self) -> Iterator[None]:
         self.ensure()
-        fd = os.open(self.directory / LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fd = os.open(self.directory / LOCK_FILE, os.O_RDWR | os.O_CREAT | hostperm.NOFOLLOW, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             yield
@@ -211,9 +213,9 @@ class Store:
             return None
         if not stat.S_ISREG(st.st_mode):
             raise AuthError(f"{path}: not a regular file; refusing it")
-        if st.st_uid != os.getuid():
+        if not hostperm.owned_by_me(st):
             raise AuthError(f"{path}: owned by uid {st.st_uid}, not this user; refusing it")
-        if stat.S_IMODE(st.st_mode) & 0o077:
+        if hostperm.posix_perms() and stat.S_IMODE(st.st_mode) & 0o077:
             raise AuthError(f"{path}: mode {stat.S_IMODE(st.st_mode):04o}, readable by others; "
                             "refusing it (it must be 0600)")
         try:
@@ -231,7 +233,7 @@ class Store:
         tmp = self.directory / f".{name}.{os.getpid()}.tmp"
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tmp)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | hostperm.NOFOLLOW, 0o600)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, sort_keys=True)

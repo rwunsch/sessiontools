@@ -39,6 +39,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
+from sessiontools import hostperm
 from sessiontools.account import registry as reg
 
 FILE_NAME = ".claude.json"
@@ -80,7 +81,7 @@ def read_profile(home: str | os.PathLike | None = None) -> Profile:
     the file, never writes it."""
     path = profile_path(home)
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(path, os.O_RDONLY | hostperm.NONBLOCK | hostperm.BINARY)
     except FileNotFoundError:
         return Profile(None)
     except OSError as error:

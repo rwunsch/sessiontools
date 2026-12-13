@@ -64,7 +64,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from sessiontools import settings
+from sessiontools import hostperm, settings
 
 PROG = "session path migrate"
 #: The leaves this verb moves, in the order it moves them.
@@ -318,7 +318,7 @@ def _platform() -> str:
 
 def _launchd(label: str) -> str:
     try:
-        r = _run(["launchctl", "print", f"gui/{os.getuid()}/{label}"])
+        r = _run(["launchctl", "print", f"{hostperm.launchd_domain()}/{label}"])
     except FileNotFoundError:
         return NOT_LOADED
     except (OSError, subprocess.SubprocessError):

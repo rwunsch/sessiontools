@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from sessiontools import settings
+from sessiontools import hostperm, settings
 from sessiontools.account import registry as reg
 
 PROG = f"python -m {reg.MOVER_MODULE}"
@@ -135,7 +135,7 @@ def _list(directory: Path) -> list[str]:
 def _digest(path: Path) -> str:
     sha = hashlib.sha256()
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | hostperm.NOFOLLOW | hostperm.NONBLOCK)
         with os.fdopen(fd, "rb") as handle:
             while chunk := handle.read(_CHUNK):
                 sha.update(chunk)

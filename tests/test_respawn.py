@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from sessiontools import claude_code as cc
-from sessiontools import cli, procs, respawn, settings
+from sessiontools import cli, hostperm, procs, respawn, settings
 from sessiontools.listing import Row
 from sessiontools.procs import Proc
 from sessiontools.start import pane as _pane
@@ -32,7 +32,7 @@ SHELL = 8000                   # the seat's tool shell, its parent
 
 
 def sock_dir() -> str:
-    return os.path.join(os.environ["TMUX_TMPDIR"], f"tmux-{os.getuid()}")
+    return os.path.join(os.environ["TMUX_TMPDIR"], f"tmux-{hostperm.uid() or 0}")
 
 
 class Host:

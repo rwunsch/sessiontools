@@ -34,6 +34,7 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from sessiontools import hostperm
 from sessiontools.start.environment import DeclaredSecret, check_env_name
 from sessiontools.start.errors import PROG, LaunchError
 
@@ -278,8 +279,9 @@ def secret_file_text(results: list[SecretResult]) -> str:
 
 
 def is_private(path: str) -> bool:
-    """True when only the owner can read or write it: mode 0600."""
-    return stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    """True when only the owner can read or write it: mode 0600 (on a host with no
+    modes, Windows, any file that exists: `hostperm`)."""
+    return hostperm.mode_is(os.stat(path), 0o600)
 
 
 def resolve_or_abort(declared: list[DeclaredSecret], *, resume: bool = False,

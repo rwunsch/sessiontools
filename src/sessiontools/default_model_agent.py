@@ -76,7 +76,7 @@ from sessionplatform.services.systemd import parse_show, unit_name
 
 from sessiontools import default_model as dm
 from sessiontools import default_model_watch as dmw
-from sessiontools import service_file, service_manager
+from sessiontools import hostperm, service_file, service_manager
 
 #: The launchd label, imported from the renderer: never re-spelled here.
 LABEL = dmw.LABEL
@@ -162,7 +162,7 @@ def _launchctl(*a: str) -> subprocess.CompletedProcess:
 
 
 def _domain() -> str:
-    return f"gui/{os.getuid()}"
+    return hostperm.launchd_domain()
 
 
 def _target() -> str:

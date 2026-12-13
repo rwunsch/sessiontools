@@ -37,6 +37,7 @@ import shlex
 import stat
 from collections.abc import MutableMapping
 
+from sessiontools import hostperm
 from sessiontools import settings as _settings
 from sessiontools.start.errors import EXIT_USAGE, LaunchError
 from sessiontools.start.vendor import split_rest
@@ -162,7 +163,7 @@ def write_message_file(text: str, token: str, environ=None) -> str:
     os.mkdir(directory, 0o700)
     os.chmod(directory, 0o700)
     path = os.path.join(directory, MESSAGE_FILE)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | hostperm.NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(text)
     return path
@@ -196,15 +197,15 @@ def read_message_file(path: str) -> str:
     if not stat.S_ISREG(info.st_mode):
         raise LaunchError(f"{MESSAGE_FILE_FLAG} {path}: not a regular file",
                           code=EXIT_USAGE)
-    if info.st_uid != os.getuid():
+    if not hostperm.owned_by_me(info):
         raise LaunchError(f"{MESSAGE_FILE_FLAG} {path}: not ours (owned by uid "
                           f"{info.st_uid})", code=EXIT_USAGE)
-    if stat.S_IMODE(info.st_mode) & 0o077:
+    if hostperm.posix_perms() and stat.S_IMODE(info.st_mode) & 0o077:
         raise LaunchError(f"{MESSAGE_FILE_FLAG} {path}: readable or writable by group or "
                           f"other (mode {stat.S_IMODE(info.st_mode):04o}); it must be 0600",
                           code=EXIT_USAGE)
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | hostperm.NOFOLLOW)
         with os.fdopen(fd, encoding="utf-8") as handle:
             return handle.read()
     except (OSError, UnicodeDecodeError) as error:

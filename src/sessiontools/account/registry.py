@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from sessiontools import settings
+from sessiontools import hostperm, settings
 from sessiontools.start.secrets import (
     SecretError,
     is_private,
@@ -272,9 +272,9 @@ def _private_info(info: os.stat_result) -> str | None:
     """`_private_check` on a stat result already taken (an `fstat`, say)."""
     if not stat.S_ISREG(info.st_mode):
         return "not a regular file"
-    if info.st_uid != os.getuid():
+    if not hostperm.owned_by_me(info):
         return "not owned by this user"
-    if stat.S_IMODE(info.st_mode) != 0o600:           # `secrets.is_private`'s rule
+    if not hostperm.mode_is(info, 0o600):             # `secrets.is_private`'s rule
         return f"mode {stat.S_IMODE(info.st_mode):04o}, not 0600"
     return None
 
@@ -293,7 +293,7 @@ def file_backend(ref: str) -> str:
     # is a file that passed: the path could be swapped between the check
     # and the open. O_NONBLOCK: a FIFO cannot hang it.
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | hostperm.NONBLOCK)
     except FileNotFoundError:
         raise SecretError(f"file:{ref} refused: no such file") from None
     except OSError as error:

@@ -48,6 +48,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
+from sessiontools import hostperm
 from sessiontools.account import registry as reg
 from sessiontools.account import status as st
 
@@ -160,7 +161,7 @@ def read_limits(path: str | os.PathLike, now: float) -> st.Usage:
     # Opened without blocking and checked to be a regular file before any
     # read: a FIFO (or a device) at the path would otherwise hang `status`.
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(path, os.O_RDONLY | hostperm.NONBLOCK | hostperm.BINARY)
     except FileNotFoundError:
         return st.Usage(None, unavailable=f"no file at {path}")
     except OSError as error:

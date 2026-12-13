@@ -41,6 +41,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
+from sessiontools import hostperm
 from sessiontools.account import keychain as kc
 from sessiontools.account import registry as reg
 from sessiontools.start.secrets import SecretError
@@ -237,7 +238,7 @@ class TokenFile:
         token line. Else exit 5. O_NONBLOCK: a FIFO cannot hang it."""
         target = self.target
         try:
-            fd = os.open(target, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            fd = os.open(target, os.O_RDONLY | hostperm.NONBLOCK | hostperm.NOFOLLOW | hostperm.BINARY)
         except FileNotFoundError:
             raise TokenFileError(f"{self.describe()} does not exist: use does not create a "
                                  f"host's sign-in (check {SETTING_KEY})") from None

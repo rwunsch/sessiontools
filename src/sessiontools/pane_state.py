@@ -64,6 +64,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+from sessiontools import hostperm
 from sessiontools.claude_code import (
     DEFAULT_LISTENERS,
     PANE_BUSY,
@@ -418,7 +419,7 @@ def acquire(path: Path) -> int | None:
     descriptor (or dying, even by SIGKILL) drops it. OSError when the file
     cannot be opened at all."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | hostperm.BINARY, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as e:

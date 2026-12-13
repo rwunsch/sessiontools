@@ -136,6 +136,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
+from sessiontools import hostperm
 from sessiontools.account import keychain as kc
 from sessiontools.account import profile as pf
 from sessiontools.account import registry as reg
@@ -387,7 +388,7 @@ def append_ledger(path: Path, row: Mapping[str, object]) -> None:
     """One JSON line, appended, the file created 0600 (its folder 0700)."""
     reg.make_private_dirs(path.parent)
     line = (json.dumps(dict(row), separators=(",", ":")) + "\n").encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | hostperm.NOFOLLOW | hostperm.BINARY, 0o600)
     try:
         os.fchmod(fd, 0o600)
         os.write(fd, line)
