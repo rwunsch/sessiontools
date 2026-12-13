@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from settings_support import host as host_dir
 
 from sessiontools import settings, settle, settle_settings
@@ -25,9 +26,7 @@ SS = settle_settings
 
 
 def w(path: Path, obj) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj) if not isinstance(obj, str) else obj, encoding="utf-8")
-    return path
+    return write_text(path, json.dumps(obj) if not isinstance(obj, str) else obj)
 
 
 @pytest.fixture

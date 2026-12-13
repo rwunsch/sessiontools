@@ -312,6 +312,30 @@ _quiet = 0
 _ABSENT = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP})
 
 
+def native(path: str | os.PathLike[str]) -> str:
+    """PATH as a string this OS's file calls take at any length: on Windows the
+    `\\\\?\\` form of a path of 248 characters or more (sessionplatform.paths),
+    elsewhere `str(path)` at once. The hooks run this module with only `src/` on
+    their path, so sessionplatform is imported here, on Windows only, and its
+    absence there leaves the path as it was."""
+    if os.name != "nt":
+        return os.fspath(path)
+    try:
+        from sessionplatform.paths import native as _native
+    except ImportError:
+        return os.fspath(path)
+    return _native(path)
+
+
+def _long(path: Path) -> Path:
+    """PATH, as a Path the OS opens at any length: itself except on Windows,
+    where a path of 248 characters or more takes the `\\\\?\\` form (`native`).
+    Anything that is not a Path (a test's double) is returned as it is."""
+    if os.name == "nt" and isinstance(path, Path):
+        return Path(native(path))
+    return path
+
+
 def _unreadable(error: OSError, path: Path) -> SettingsUnreadable:
     """ERROR, raised at PATH, as the SettingsUnreadable to raise."""
     kind = SettingsDenied if error.errno in (errno.EACCES, errno.EPERM) else SettingsUnreadable
@@ -329,7 +353,7 @@ def _stat_mode(path: Path) -> int | None:
     word. Every check that must tell "absent" from "cannot look" asks here
     (_is_file, _is_dir)."""
     try:
-        return path.stat().st_mode
+        return _long(path).stat().st_mode
     except OSError as e:
         if e.errno in _ABSENT:
             return None
@@ -355,7 +379,7 @@ def _entries(directory: Path) -> list[Path]:
     SettingsUnreadable naming it, as _stat_mode raises; one that is gone
     raises as it always did."""
     try:
-        return list(directory.iterdir())
+        return [directory / entry.name for entry in _long(directory).iterdir()]
     except OSError as e:
         if e.errno in _ABSENT:
             raise
@@ -367,7 +391,7 @@ def _read_text(path: Path) -> str:
     naming it, as _stat_mode raises; one that is gone raises as it always
     did."""
     try:
-        return path.read_text(encoding="utf-8")
+        return _long(path).read_text(encoding="utf-8")
     except OSError as e:
         if e.errno in _ABSENT:
             raise
@@ -809,12 +833,12 @@ def ensure_private_dir(path: str | Path) -> Path:
     missing). Returns the path."""
     directory = Path(path)
     try:
-        directory.mkdir(mode=0o700)
+        os.mkdir(native(directory), 0o700)
     except FileExistsError:
         pass
-    os.chmod(directory, 0o700)
+    os.chmod(native(directory), 0o700)
     try:
-        fd = os.open(directory / ".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(native(directory / ".gitignore"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         return directory
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -1393,8 +1417,8 @@ def _nest(path: tuple[str, ...], value: Any, into: dict) -> None:
 
 
 def _log(log_file: Path, entry: Mapping[str, Any]) -> None:
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-    with log_file.open("a", encoding="utf-8") as fh:
+    os.makedirs(native(log_file.parent), exist_ok=True)
+    with open(native(log_file), "a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
 
 
@@ -1452,8 +1476,8 @@ def write_env_at_birth(session: Path, environ: Mapping[str, str],
         elif values:
             # 0700 dirs and a 0600 file, as `launch/`: it holds raw values (a
             # review finding on 8587f02).
-            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            os.makedirs(native(target.parent), mode=0o700, exist_ok=True)
+            fd = os.open(native(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps(values, indent=2, sort_keys=True) + "\n")
         for entry in read:

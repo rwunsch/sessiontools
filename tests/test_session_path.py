@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import mkdirs
 
 from sessiontools import cli, completion, paths, settings, verbs
 from sessiontools.start import agents, default_seat
@@ -394,8 +395,8 @@ def test_both_real_reports_the_new_folder_stranded(capsys, tmp_path):
     env = env_for(tmp_path)
     settings.leaf_old("sessions", env).mkdir(parents=True)
     new = settings.leaf_new("sessions", env)
-    new.mkdir(parents=True)
-    (new / SID).mkdir()
+    mkdirs(new)
+    mkdirs(new / SID)
     data = json.loads(run(capsys, "--json", env=env)[1])
     assert data["sessions"] == {"path": str(settings.leaf_old("sessions", env)), "source": "old",
                                 "stranded": str(new)}

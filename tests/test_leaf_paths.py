@@ -23,6 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from platform_support import mkdirs
 
 from sessiontools import default_model, pane_state, settings, snapshot, sound
 from sessiontools.start import agents as ag
@@ -460,7 +461,7 @@ def test_a_start_list_reap_cycle_on_a_fresh_home_makes_no_old_state(tmp_path, mo
     # start: the default seat's claim, the session dir and its launch record.
     holders.write_claim("scout", {"pid": 1}, env)
     session = settings.session_dir(SID, env)
-    session.mkdir(parents=True)                                   # the launcher's `mkdir -p`
+    mkdirs(session)                                               # the launcher's `mkdir -p`
     assert record.write_record(str(session), env, ["claude", "--session-id", SID]) is not None
     # list, and the state leaf's other writers.
     write_state(env)
@@ -646,7 +647,7 @@ def test_the_turn_mark_lands_where_python_resolves_with_no_sessions_dir(tmp_path
     old, new = settings.leaf_old("sessions", env), settings.leaf_new("sessions", env)
     make(layout, old, new, tmp_path)
     session = settings.session_dir(SID, env)
-    session.mkdir(parents=True)
+    mkdirs(session)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "python3").symlink_to(sys.executable)

@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import mkdirs
 from settings_support import host
 
 from sessiontools import busy
@@ -221,7 +222,7 @@ def test_two_slots_play_and_stop_independently(rig):
 
 def test_stop_on_an_empty_or_missing_slot_is_false_and_quiet(rig, tmp_path):
     empty = rig.slot("empty")
-    empty.mkdir(parents=True)
+    mkdirs(empty)
     assert busy.stop(empty) is False
     assert busy.stop(tmp_path / "no" / "such" / "slot") is False
 
@@ -1697,7 +1698,7 @@ def test_the_off_path_starts_no_python_with_all_slots_empty(rig):
     stopped): end and clear start no python, nor does arm once `off` is
     stamped."""
     for name in busy.SLOTS:
-        rig.slot(name).mkdir(parents=True, exist_ok=True)
+        mkdirs(rig.slot(name))
     silent(rig.shim("arm"))
     assert rig.python_runs() == 1 and (rig.busy / "off").exists()
     for _ in range(3):

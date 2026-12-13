@@ -67,6 +67,7 @@ import _scanlist
 # A skipped ledger token-count gate ends the run with ONE loud banner (ST-178).
 import ledger_skip_support
 import pytest
+from platform_support import posix_only_reason
 from start_support import WALLED_BIN, WALLED_STUBS
 
 from sessiontools import busy, settings
@@ -87,8 +88,26 @@ def pytest_terminal_summary(terminalreporter) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _posix_programs_skip_on_windows(monkeypatch):
+    """On Windows, a test that starts `/bin/sh`, `true`, `sleep` or a `#!` script
+    is skipped, naming it, instead of failing with WinError 2 or 193. Nothing
+    happens on a POSIX host."""
+    if os.name != "nt":
+        return
+    real = subprocess.Popen.__init__
+
+    def guarded(self, *args, **kwargs):
+        why = posix_only_reason(args, kwargs)
+        if why is not None:
+            pytest.skip(why)
+        real(self, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
+
+
+@pytest.fixture(autouse=True)
 def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
-    sockets = tempfile.mkdtemp(prefix="st-tmux-", dir="/tmp")
+    sockets = tempfile.mkdtemp(prefix="st-tmux-", dir="/tmp" if os.path.isdir("/tmp") else None)
     monkeypatch.setenv("TMUX_TMPDIR", sockets)
     monkeypatch.delenv("TMUX", raising=False)
     monkeypatch.delenv("TMUX_PANE", raising=False)
@@ -102,7 +121,14 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     # to HOME, and the real one is where the live tree lives. 29 test dirs
     # reached the real ~/.session/sessions on 2030-12-08 that way
     # (sessionmail's conftest does the same).
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("no-home")))
+    home = str(tmp_path_factory.mktemp("no-home"))
+    monkeypatch.setenv("HOME", home)
+    if os.name == "nt":
+        # Windows' expanduser and Path.home() read USERPROFILE, never HOME: left
+        # alone, every `~` in the product would reach the real profile.
+        monkeypatch.setenv("USERPROFILE", home)
+        monkeypatch.delenv("HOMEPATH", raising=False)
+        monkeypatch.delenv("HOMEDRIVE", raising=False)
     # Claude Code's config dir follows HOME only while this is unset: a
     # caller's own would point a test at a live settings.json.
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

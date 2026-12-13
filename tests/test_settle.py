@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import mkdirs, write_text
 from settings_support import host as host_dir
 
 from sessiontools import settings, settle, settle_settings, window
@@ -66,7 +67,7 @@ def on(tmp_path: Path, at: str | None, say: str | None = None, **settle_more) ->
     SESSIONS_DIR, so no setting of the machine running the suite leaks in.
     AT None writes nothing: no setting anywhere."""
     sessions = tmp_path / ".session" / "sessions"
-    (sessions / SID).mkdir(parents=True, exist_ok=True)
+    mkdirs(sessions / SID)
     env = {"HOME": str(tmp_path), "SESSIONS_DIR": str(sessions)}
     soft: dict = {}
     if at is not None:
@@ -79,8 +80,7 @@ def on(tmp_path: Path, at: str | None, say: str | None = None, **settle_more) ->
     block.update(settle_more)
     if block:
         drop = sessions / SID / "settings" / "session.d" / settings.ENV_DROP_IN
-        drop.parent.mkdir(parents=True, exist_ok=True)
-        drop.write_text(json.dumps({"settle": block}))
+        write_text(drop, json.dumps({"settle": block}))
     return env
 
 

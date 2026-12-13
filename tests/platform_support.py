@@ -1,0 +1,92 @@
+"""What a test needs from the host that Windows does not have, said once.
+
+A test that drives a POSIX program (`/bin/sh`, `true`, `sleep`) or a `#!` script
+cannot run on Windows: it is SKIPPED there, with the program named. Nothing here
+acts on a POSIX host.
+
+- `posix_only_reason(args, kwargs)`: why a subprocess call cannot start on
+  Windows because it names a POSIX-only program, or None. `conftest.py` calls it
+  for every `Popen` on Windows and skips the test when it answers.
+- `posix_modes`: marker for a test that asserts file modes or owners, which
+  Windows has not (`stat` there knows the read-only bit alone).
+- `mkdirs(path)` and `write_text(path, text)`: make a directory tree and write a
+  file at any length, through `sessionplatform.paths.native` (a Windows path
+  of 248 characters or more needs the `\\\\?\\` form).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pytest
+from sessionplatform.paths import native
+
+#: Programs the suite starts by bare name that Windows has not.
+POSIX_TOOLS = frozenset({"sh", "bash", "true", "false", "sleep", "cat", "env", "kill", "chmod"})
+
+posix_modes = pytest.mark.skipif(
+    not hasattr(os, "getuid"),
+    reason="asserts POSIX file modes or owners; Windows has neither")
+
+
+def _argv0(args: Sequence[object], kwargs: Mapping[str, object]) -> str | None:
+    argv = args[0] if args else kwargs.get("args")
+    if isinstance(argv, (str, bytes, os.PathLike)) and not isinstance(argv, (list, tuple)):
+        first = os.fspath(argv)
+        text = first.decode() if isinstance(first, bytes) else first
+        return text.split()[0] if kwargs.get("shell") and text.split() else text
+    if isinstance(argv, Sequence) and argv:
+        first = os.fspath(argv[0]) if isinstance(argv[0], (str, bytes, os.PathLike)) else None
+        return first.decode() if isinstance(first, bytes) else first
+    return None
+
+
+def _shebang(path: str) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
+                      windows: bool = os.name == "nt") -> str | None:
+    """Why the subprocess call (ARGS, KWARGS as given to `Popen`) cannot start on
+    Windows, or None. WINDOWS=False (a POSIX host) always answers None."""
+    if not windows or kwargs.get("shell"):
+        return None
+    argv0 = _argv0(args, kwargs)
+    if not argv0:
+        return None
+    env = kwargs.get("env")
+    path = (env if isinstance(env, Mapping) else os.environ).get("PATH", os.defpath)
+    if argv0.startswith("/"):
+        if not os.path.exists(argv0):
+            return f"runs {argv0}, which Windows has not"
+        return f"runs a #! script ({argv0}), which Windows cannot execute" if _shebang(argv0) else None
+    if os.sep in argv0 or "\\" in argv0:
+        return f"runs a #! script ({argv0}), which Windows cannot execute" if _shebang(argv0) else None
+    for folder in path.split(os.pathsep):
+        candidate = os.path.join(folder, argv0)
+        if folder and os.path.isfile(candidate) and _shebang(candidate):
+            return f"runs a #! script ({argv0}), which Windows cannot execute"
+    if argv0 in POSIX_TOOLS and shutil.which(argv0, path=path) is None:
+        return f"runs {argv0}, a POSIX program that Windows has not"
+    return None
+
+
+def mkdirs(path: str | os.PathLike[str]) -> Path:
+    """PATH and its parents, at any length; the Path itself, as given."""
+    os.makedirs(native(path), exist_ok=True)
+    return Path(path)
+
+
+def write_text(path: str | os.PathLike[str], text: str) -> Path:
+    """TEXT (UTF-8) into PATH, its folder made first, at any length."""
+    mkdirs(Path(path).parent)
+    with open(native(path), "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+    return Path(path)

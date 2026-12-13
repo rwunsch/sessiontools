@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from git_support import hermetic_env
 from settings_support import host
 
@@ -22,9 +23,7 @@ SID = "11111111-2222-3333-4444-555555555555"
 
 
 def w(path: Path, obj) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj) if not isinstance(obj, str) else obj, encoding="utf-8")
-    return path
+    return write_text(path, json.dumps(obj) if not isinstance(obj, str) else obj)
 
 
 @pytest.fixture

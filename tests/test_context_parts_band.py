@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from settings_support import host
 
 from sessiontools import band as BAND
@@ -39,9 +40,7 @@ def soft(at) -> dict:
 
 
 def write(path: Path, data) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
-    return path
+    return write_text(path, data if isinstance(data, str) else json.dumps(data))
 
 
 @pytest.fixture
