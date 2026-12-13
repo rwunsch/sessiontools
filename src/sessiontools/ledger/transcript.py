@@ -34,6 +34,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from sessiontools.settings import native
+
 #: The kinds a file is read by. Bash and other tools are not file kinds.
 FILE_KINDS = ("Read", "nested", "boot")
 
