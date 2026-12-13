@@ -53,7 +53,7 @@ def git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
 
 
 def env_lines(directory: Path) -> dict:
-    text = (directory / RECORD_DIR / ENV_FILE).read_text()
+    text = (directory / RECORD_DIR / ENV_FILE).read_text(encoding="utf-8")
     return dict(line.split("=", 1) for line in text.splitlines())
 
 
@@ -141,8 +141,8 @@ def test_the_record_is_0700_dir_and_0600_files(tmp_path):
     assert stat.S_IMODE(os.stat(directory).st_mode) == 0o700
     for name in (GITIGNORE, *record.RECORD_FILES):
         assert stat.S_IMODE(os.stat(os.path.join(directory, name)).st_mode) == 0o600, name
-    assert Path(directory, GITIGNORE).read_text() == "*\n"
-    assert Path(directory, STARTUP_FILE).read_text() == "agent-file\t/a/scout.md\n"
+    assert Path(directory, GITIGNORE).read_text(encoding="utf-8") == "*\n"
+    assert Path(directory, STARTUP_FILE).read_text(encoding="utf-8") == "agent-file\t/a/scout.md\n"
 
 
 def test_the_command_file_reads_back_as_argv(tmp_path):
@@ -150,11 +150,11 @@ def test_the_command_file_reads_back_as_argv(tmp_path):
     directory = write(tmp_path, argv=argv, start_command="session start scout 'two words'",
                       work_dir="/a dir")
     fields = dict(line.split(": ", 1) for line in
-                  Path(directory, COMMAND_FILE).read_text().split("\n") if ": " in line
+                  Path(directory, COMMAND_FILE).read_text(encoding="utf-8").split("\n") if ": " in line
                   and not line.startswith(" "))
     assert shlex.split(fields["start"]) == ["session", "start", "scout", "two words"]
     assert shlex.split(fields["cwd"]) == ["/a dir"]
-    text = Path(directory, COMMAND_FILE).read_text()
+    text = Path(directory, COMMAND_FILE).read_text(encoding="utf-8")
     assert shlex.split(text.split("vendor: ", 1)[1].split("\nstart: ")[0]) == argv
 
 
@@ -172,7 +172,7 @@ def test_inside_a_repo_check_ignore_proves_the_record_ignored(tmp_path):
     assert git("init", "-q", cwd=repo).returncode == 0
     session = repo / "sid-1"
     session.mkdir()
-    (session / "session-id").write_text("sid-1")
+    (session / "session-id").write_text("sid-1", encoding="utf-8")
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "FOO_TOKEN": FAKE_TOKEN}
     directory = write_record(str(session), env, ["claude"])
     assert directory is not None
@@ -195,9 +195,9 @@ def test_a_repo_that_will_not_ignore_it_gets_nothing_but_the_gitignore(tmp_path,
 
 def test_a_record_is_written_once_and_never_overwritten(tmp_path, capsys):
     first = write(tmp_path, {"A": "first"})
-    before = Path(first, ENV_FILE).read_text()
+    before = Path(first, ENV_FILE).read_text(encoding="utf-8")
     assert write(tmp_path, {"A": "second"}) is None
-    assert Path(first, ENV_FILE).read_text() == before
+    assert Path(first, ENV_FILE).read_text(encoding="utf-8") == before
     assert "left as it is" in capsys.readouterr().err
 
 
@@ -207,7 +207,7 @@ def test_a_launch_dir_holding_only_the_launchers_files_still_gets_its_record(tmp
     session = tmp_path / "session"
     session.mkdir()
     ensure_record_dir(str(session))
-    (session / RECORD_DIR / "session-start-system-prompt-abcd1234.md").write_text("wake")
+    (session / RECORD_DIR / "session-start-system-prompt-abcd1234.md").write_text("wake", encoding="utf-8")
     directory = write_record(str(session), no_repo_env(tmp_path), ["claude"])
     assert directory == str(session / RECORD_DIR)
     assert sorted(os.listdir(directory)) == sorted(
@@ -255,10 +255,10 @@ def test_main_takes_the_vendor_argv_after_the_separator(tmp_path):
                         "--cwd", "/w", "--file", "plugin=/p", "--secret", "DEMO_MODE",
                         "--", "claude", "--file", "--", "msg"],
                        environ={**no_repo_env(tmp_path), "DEMO_MODE": "on"}) == 0
-    text = (tmp_path / "s" / RECORD_DIR / COMMAND_FILE).read_text()
+    text = (tmp_path / "s" / RECORD_DIR / COMMAND_FILE).read_text(encoding="utf-8")
     assert text.startswith("vendor: claude --file -- msg\n")
-    assert (tmp_path / "s" / RECORD_DIR / STARTUP_FILE).read_text() == "plugin\t/p\n"
-    assert "DEMO_MODE=**" in (tmp_path / "s" / RECORD_DIR / ENV_FILE).read_text()
+    assert (tmp_path / "s" / RECORD_DIR / STARTUP_FILE).read_text(encoding="utf-8") == "plugin\t/p\n"
+    assert "DEMO_MODE=**" in (tmp_path / "s" / RECORD_DIR / ENV_FILE).read_text(encoding="utf-8")
 
 
 # ---------- the startup files ------------------------------------------------------
@@ -266,15 +266,15 @@ def test_main_takes_the_vendor_argv_after_the_separator(tmp_path):
 def test_the_vendor_layer_is_what_exists_root_first(tmp_path):
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
-    (home / ".claude" / "CLAUDE.md").write_text("u")
-    (home / ".claude.json").write_text("{}")
+    (home / ".claude" / "CLAUDE.md").write_text("u", encoding="utf-8")
+    (home / ".claude.json").write_text("{}", encoding="utf-8")
     project = tmp_path / "project"
     work = project / "sub"
     (work / ".claude").mkdir(parents=True)
-    (project / "CLAUDE.md").write_text("p")
-    (work / "CLAUDE.md").write_text("w")
-    (work / ".claude" / "settings.local.json").write_text("{}")
-    (work / ".mcp.json").write_text("{}")
+    (project / "CLAUDE.md").write_text("p", encoding="utf-8")
+    (work / "CLAUDE.md").write_text("w", encoding="utf-8")
+    (work / ".claude" / "settings.local.json").write_text("{}", encoding="utf-8")
+    (work / ".mcp.json").write_text("{}", encoding="utf-8")
     found = vendor_startup_files("claude", str(work), str(home))
     assert found == [("claude-md", str(home / ".claude" / "CLAUDE.md")),
                      ("mcp", str(home / ".claude.json")),
@@ -358,13 +358,13 @@ def test_a_direct_launch_writes_the_record_with_the_planted_token_masked(tmp_pat
     # under it, the plugin's included, is clear of the token.
     for path in session.joinpath(RECORD_DIR).rglob("*"):
         if path.is_file():
-            assert FAKE_TOKEN not in path.read_text(), path
-    command = (session / RECORD_DIR / COMMAND_FILE).read_text()
+            assert FAKE_TOKEN not in path.read_text(encoding="utf-8"), path
+    command = (session / RECORD_DIR / COMMAND_FILE).read_text(encoding="utf-8")
     vendor = shlex.split(command.split("vendor: ", 1)[1].split("\nstart: ")[0])
     assert vendor[0] == "claude"
     assert vendor[1:] == recorded_argv(rec)                 # what the vendor actually got
     assert "start scout hello" in command
-    startup = (session / RECORD_DIR / STARTUP_FILE).read_text()
+    startup = (session / RECORD_DIR / STARTUP_FILE).read_text(encoding="utf-8")
     assert "agent-file\t" in startup and "system-prompt\t" in startup
     assert "plugin\t" in startup
 
@@ -376,8 +376,8 @@ def test_a_keyed_tmux_launch_writes_the_record_in_the_pane(tmp_path):
                                                     "FOO_TOKEN": FAKE_TOKEN})
     assert result.returncode == 0, result.stderr
     assert pane_ran(rec, window_id_of(result.stdout)), result.stdout
-    session = tmp_path / "agents" / "sessions" / (rec / "session-id-env").read_text()
+    session = tmp_path / "agents" / "sessions" / (rec / "session-id-env").read_text(encoding="utf-8")
     env = env_lines(session)
     assert env["FOO_TOKEN"] == "*" * len(FAKE_TOKEN)
     assert env["CLAUDE_SESSION_ID"] == session.name
-    assert "agent-file\t" in (session / RECORD_DIR / STARTUP_FILE).read_text()
+    assert "agent-file\t" in (session / RECORD_DIR / STARTUP_FILE).read_text(encoding="utf-8")

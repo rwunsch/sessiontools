@@ -186,7 +186,7 @@ def test_write_files_makes_launch_private_and_ignored_and_the_record_still_follo
     written = run.write_files(plan)
     launch_dir = Path(plan.identity.session_dir, "launch")
     assert stat.S_IMODE(launch_dir.stat().st_mode) == 0o700
-    assert (launch_dir / ".gitignore").read_text() == "*\n"
+    assert (launch_dir / ".gitignore").read_text(encoding="utf-8") == "*\n"
     assert all(os.path.exists(item.path) for item in plan.files)
     # The script's record comes after the exec, into the dir that now exists.
     from sessiontools.start import record
@@ -299,14 +299,14 @@ def test_direct_launch_execs_the_stub_vendor_with_identity_env(tmp_path):
     result, record, work = launch_e2e(tmp_path, "scout", "hello", "world")
     assert result.returncode == 0, result.stderr
     argv = recorded_argv(record)
-    sid = (record / "session-id-env").read_text()
-    assert (record / "cwd").read_text() in (str(work.resolve()), str(work))
+    sid = (record / "session-id-env").read_text(encoding="utf-8")
+    assert (record / "cwd").read_text(encoding="utf-8") in (str(work.resolve()), str(work))
     assert sid and argv[argv.index("--session-id") + 1] == sid
     assert argv[argv.index("--agent") + 1] == "scout"
     assert argv[argv.index("--effort") + 1] == "high"
     assert "hello world" in argv[-1] and argv.index("--") == len(argv) - 2
-    assert (record / "virtual-env").read_text() == ""       # no venv leak
-    assert (record / "suggestion-env").read_text() == "false"   # SESH-734
+    assert (record / "virtual-env").read_text(encoding="utf-8") == ""       # no venv leak
+    assert (record / "suggestion-env").read_text(encoding="utf-8") == "false"   # SESH-734
     plugin = argv[argv.index("--plugin-dir") + 1]
     assert os.path.isfile(os.path.join(plugin, "agents", "scout.md"))
     assert argv[argv.index("--add-dir") + 1] == plugin       # one carrier, twice
@@ -335,7 +335,7 @@ def test_a_direct_launch_inside_a_seat_hands_the_agent_none_of_the_parents_ident
     result, record, _work = launch_e2e(tmp_path, "scout", extra_env=parent,
                                        stub_body=IDENTITY_VENDOR_STUB)
     assert result.returncode == 0, result.stderr
-    seen = {name: (record / f"env-{name}").read_text() for name in SESSION_IDENTITY_VARS}
+    seen = {name: (record / f"env-{name}").read_text(encoding="utf-8") for name in SESSION_IDENTITY_VARS}
     new_id = seen["CLAUDE_SESSION_ID"]
     assert new_id not in ("", "<unset>", PARENT)
     argv = recorded_argv(record)
@@ -391,8 +391,8 @@ def test_an_unkeyed_direct_launch_inside_a_keyed_seat_hands_the_agent_no_signing
     result, record, _work = launch_e2e(tmp_path, "scout", extra_env=parent,
                                        stub_body=SIGNING_VENDOR_STUB)
     assert result.returncode == 0, result.stderr
-    assert (record / "session-id-env").read_text() not in ("", PARENT)
-    seen = {key: (record / f"git-{key}").read_text() for key in SIGNING_KEYS}
+    assert (record / "session-id-env").read_text(encoding="utf-8") not in ("", PARENT)
+    seen = {key: (record / f"git-{key}").read_text(encoding="utf-8") for key in SIGNING_KEYS}
     assert seen == dict.fromkeys(SIGNING_KEYS, "<unset>")
 
 
@@ -408,12 +408,12 @@ def test_an_agent_that_declares_git_env_config_gets_it_over_the_parents_block(tm
                                        extra_env={**PARENT_SIGNING, **HERMETIC_GIT},
                                        stub_body=stub)
     assert result.returncode == 0, result.stderr
-    seen = {key: (record / f"git-{key}").read_text() for key in SIGNING_KEYS}
+    seen = {key: (record / f"git-{key}").read_text(encoding="utf-8") for key in SIGNING_KEYS}
     assert seen == {**dict.fromkeys(SIGNING_KEYS, "<unset>"), "gpg.format": "openpgp"}
     # git ignores pairs past COUNT, so the names themselves: the parent's
     # KEY_1..5 / VALUE_1..5 are gone, not merely shadowed. Only the indexed
     # family: GIT_CONFIG_GLOBAL and friends are the runner's, not the block's.
-    names = (record / "git-env").read_text().splitlines()
+    names = (record / "git-env").read_text(encoding="utf-8").splitlines()
     assert [line for line in names if INDEXED_GIT_CONFIG.match(line)] == [
         "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=gpg.format", "GIT_CONFIG_VALUE_0=openpgp"]
     assert f"GIT_CONFIG_GLOBAL={os.devnull}" in names     # the pin reached the agent
@@ -429,7 +429,7 @@ def test_a_live_launch_writes_its_session_dir_and_0600_prompt_file(tmp_path):
     assert len(prompts) == 1          # under launch/ since session-settings 4.6
     assert not glob.glob(str(sessions / "*" / "session-start-*"))   # none at the top
     assert stat.S_IMODE(os.stat(prompts[0]).st_mode) == 0o600
-    assert "standing briefing" in Path(prompts[0]).read_text()
+    assert "standing briefing" in Path(prompts[0]).read_text(encoding="utf-8")
     assert glob.glob(str(sessions / "*" / "session-id"))
 
 
@@ -449,7 +449,7 @@ def test_a_bare_idle_launch_injects_no_boot_line(tmp_path, bare):
     sessions = tmp_path / "agents" / "sessions"
     for path in sessions.rglob("*"):
         if path.is_file():
-            text = path.read_text(errors="replace")
+            text = path.read_text(errors="replace", encoding="utf-8")
             assert "agent MD" not in text and "startup manifest" not in text, path
 
 
@@ -482,8 +482,8 @@ def test_a_keyed_live_launch_mints_through_the_primitive(tmp_path):
     result, record, _work = launch_e2e(tmp_path, "--keyed", "scout",
                                        extra_env={"SESSION_KEY_INIT": stub})
     assert result.returncode == 0, result.stderr
-    assert (record / "session-id-env").read_text() == "deadbeef00000000"
-    argv = Path(record_file).read_text().split()
+    assert (record / "session-id-env").read_text(encoding="utf-8") == "deadbeef00000000"
+    argv = Path(record_file).read_text(encoding="utf-8").split()
     assert argv[argv.index("--reap-pid") + 1].isdigit()
 
 
@@ -537,7 +537,7 @@ def test_a_dry_run_names_secrets_and_calls_no_backend(tmp_path):
     bin_dir = tmp_path / "pass-bin"
     bin_dir.mkdir()
     called = tmp_path / "pass-called"
-    (bin_dir / "pass").write_text(f"#!/usr/bin/env bash\necho called > {called}\necho x\n")
+    (bin_dir / "pass").write_text(f"#!/usr/bin/env bash\necho called > {called}\necho x\n", encoding="utf-8")
     (bin_dir / "pass").chmod(0o755)
     result, record, _work = launch_e2e(
         tmp_path, "--dry-run", "scout",

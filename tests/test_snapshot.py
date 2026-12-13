@@ -18,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from sessionplatform import locks as fcntl  # the lock the product takes, on every OS
 from settings_support import host
 from test_listing import NOW, fleet  # noqa: F401 - the fixture, reused
@@ -158,7 +159,7 @@ def test_k_concurrent_session_list_processes_cause_exactly_one_computation(tmp_p
     outs = [c.communicate(timeout=30) for c in children]
     assert [c.returncode for c in children] == [0] * k, outs
     assert all([r["session_id"] for r in json.loads(o)] == ["p-1"] for o, _e in outs)
-    assert counter.read_text().count("x") == 1
+    assert counter.read_text(encoding="utf-8").count("x") == 1
 
 
 # --- max age ----------------------------------------------------------------------
@@ -207,7 +208,7 @@ def test_max_age_from_the_environment(monkeypatch, raw, want):
 def _host_settings(value):
     d = host(Path(os.environ["HOME"]), "session")
     d.mkdir(parents=True, exist_ok=True)
-    (d / "session.json").write_text(json.dumps({"list": {"max_age": value}}))
+    (d / "session.json").write_text(json.dumps({"list": {"max_age": value}}), encoding="utf-8")
 
 
 def test_max_age_from_the_settings_cascade_and_the_env_wins(monkeypatch):
@@ -226,7 +227,7 @@ def test_a_bad_max_age_setting_is_passed_over(value):
 def test_an_unreadable_settings_file_is_passed_over():
     d = host(Path(os.environ["HOME"]), "session")
     d.mkdir(parents=True)
-    (d / "session.json").write_text("{not json")
+    (d / "session.json").write_text("{not json", encoding="utf-8")
     assert snapshot.max_age() == 2.0
 
 
@@ -279,9 +280,9 @@ def test_fresh_never_waits_on_a_held_lock(monkeypatch):
 
 def _rewrite(**change):
     path = snapshot.snapshot_path()
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     data.update(change)
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
 
 
 @pytest.mark.parametrize("change", [{"schema": snapshot.SCHEMA + 1}, {"version": "0.0.0-other"},
@@ -302,7 +303,7 @@ def test_a_corrupt_snapshot_recomputes_and_is_replaced(body):
     compute = Counter()
     path = snapshot.snapshot_path()
     path.parent.mkdir(parents=True)
-    path.write_text(body, errors="surrogateescape")
+    path.write_text(body, errors="surrogateescape", encoding="utf-8")
     assert snapshot.rows(True, compute=compute) == [a_row(fullness=FULL)]
     assert compute.calls == 1
     assert snapshot.read(path)["rows"]
@@ -339,6 +340,7 @@ def test_a_snapshot_with_context_serves_a_caller_without_it_stripped():
 
 # --- the file and the lock ---------------------------------------------------------------
 
+@posix_modes
 def test_the_snapshot_is_private_and_leaves_no_temp_files():
     snapshot.rows(True, compute=Counter())
     path = snapshot.snapshot_path()
@@ -349,7 +351,7 @@ def test_the_snapshot_is_private_and_leaves_no_temp_files():
 
 def test_an_unwritable_state_dir_still_lists(monkeypatch, tmp_path):
     blocker = tmp_path / "a-file"
-    blocker.write_text("not a dir")
+    blocker.write_text("not a dir", encoding="utf-8")
     monkeypatch.setenv(snapshot.STATE_DIR_ENV, str(blocker))
     compute = Counter()
     assert snapshot.rows(True, compute=compute) == [a_row(fullness=FULL)]

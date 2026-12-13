@@ -347,10 +347,10 @@ def test_a_planned_file_is_created_exclusively(tmp_path):
     """A name that already exists is a failure, never an overwrite (the
     mkstemp guarantee, kept now that the plan picks the name)."""
     path = tmp_path / "taken.md"
-    path.write_text("someone else's")
+    path.write_text("someone else's", encoding="utf-8")
     with pytest.raises(FileExistsError):
         c.write_private_file(str(path), "mine")
-    assert path.read_text() == "someone else's"
+    assert path.read_text(encoding="utf-8") == "someone else's"
 
 
 def test_live_names_keep_the_old_mkstemp_shape(tmp_path):
@@ -375,7 +375,7 @@ def test_claude_carries_the_agent_definition_in_a_plugin_dir(tmp_path):
         with open(carried, encoding="utf-8") as handle:
             assert handle.read() == md.read_text(encoding="utf-8")
         assert os.path.isfile(carried) and not os.path.islink(carried)
-    with open(os.path.join(root, ".claude-plugin", "plugin.json")) as handle:
+    with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:
         assert json.load(handle)["name"] == "session-agent-scout"
     assert stat.S_IMODE(os.stat(root).st_mode) == 0o700
     c.discard(planned)
@@ -906,12 +906,12 @@ def test_a_timed_out_generators_grandchildren_are_killed_with_it(tmp_path, make)
     pid = None
     try:
         result = run(make(command), timeout=1)
-        pid = int(pidfile.read_text().strip())
+        pid = int(pidfile.read_text(encoding="utf-8").strip())
         assert result.error == "timed out after 1s"
         assert _gone_within(pid, 5), f"sleeper pid {pid} outlived the timeout"
     finally:
         if pid is None and pidfile.exists():
-            pid = int(pidfile.read_text().strip())
+            pid = int(pidfile.read_text(encoding="utf-8").strip())
         if pid is not None and _alive(pid):
             os.kill(pid, 9)  # by its exact pid: the test never leaks it
 
@@ -959,7 +959,7 @@ def test_a_required_timeout_still_keeps_its_partial_output_after_a_group_kill(tm
         assert result.output == "partial\n" and result.stderr == "err so far\n"
     finally:
         if pidfile.exists():
-            pid = int(pidfile.read_text().strip())
+            pid = int(pidfile.read_text(encoding="utf-8").strip())
             if _alive(pid):
                 os.kill(pid, 9)
 
@@ -983,7 +983,7 @@ def test_a_pipe_held_outside_the_group_does_not_hang_the_drain(tmp_path):
         deadline = time.monotonic() + 5
         while not pidfile.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
-        if pidfile.exists() and pidfile.read_text().strip():
-            pid = int(pidfile.read_text().strip())
+        if pidfile.exists() and pidfile.read_text(encoding="utf-8").strip():
+            pid = int(pidfile.read_text(encoding="utf-8").strip())
             if _alive(pid):
                 os.kill(pid, 9)

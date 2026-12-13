@@ -45,7 +45,7 @@ def rev_parse(cwd) -> str:
 def repo(path: Path) -> Path:
     path.mkdir(parents=True)
     git("init", "-q", cwd=path)
-    (path / "f").write_text("x")
+    (path / "f").write_text("x", encoding="utf-8")
     git("add", "f", cwd=path)
     git("commit", "-q", "-m", "one", cwd=path)
     return path
@@ -146,7 +146,7 @@ def test_a_broken_dot_git_file_is_no_repo(world, content):
     """git fails at a `.git` file it cannot follow; the cwd's name stands."""
     broken = world / "outer-repo" / "sub" / "broken"
     broken.mkdir()
-    (broken / ".git").write_text(content)
+    (broken / ".git").write_text(content, encoding="utf-8")
     assert listing.repo_name(str(broken)) == rev_parse(broken) == "broken"
 
 
@@ -161,7 +161,7 @@ def test_a_dot_git_file_whose_target_cannot_be_stat_ed_is_no_repo(world):
     (vault / "gd").mkdir(parents=True)
     wt = world / "outer-repo" / "sub" / "wt"
     wt.mkdir()
-    (wt / ".git").write_text(f"gitdir: {vault / 'gd'}\n")
+    (wt / ".git").write_text(f"gitdir: {vault / 'gd'}\n", encoding="utf-8")
     vault.chmod(0o000)
     try:
         assert listing.repo_name(str(wt)) == rev_parse(wt) == "wt"

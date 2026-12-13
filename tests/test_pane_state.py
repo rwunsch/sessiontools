@@ -22,7 +22,7 @@ def _settings_dir() -> Path:
 
 
 def _host(data=None, raw=None):
-    (_settings_dir() / "session.json").write_text(raw if raw is not None else json.dumps(data))
+    (_settings_dir() / "session.json").write_text(raw if raw is not None else json.dumps(data), encoding="utf-8")
 
 
 def test_nothing_configured_is_pager_listen_only():
@@ -63,7 +63,7 @@ def test_an_unreadable_file_is_the_default():
 
 def test_the_template_layer_supplies_it_and_host_replaces_it():
     (_settings_dir() / "session.template.json").write_text(
-        json.dumps({"pane_state": {"listeners": ["pager listen", "tm task wait"]}}))
+        json.dumps({"pane_state": {"listeners": ["pager listen", "tm task wait"]}}), encoding="utf-8")
     assert pane_state.listeners() == ("pager listen", "tm task wait")
     _host({"pane_state": {"listeners": ["pager listen"]}})
     assert pane_state.listeners() == ("pager listen",)

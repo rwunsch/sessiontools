@@ -23,7 +23,7 @@ def sidecars(tmp_path, monkeypatch):
         data = {"pid": pid, "sessionId": session_id, "status": status,
                 "updatedAt": updated_ms, "cwd": "/Users/x/.bob", "name": "bob-89",
                 "agent": "bob", **extra}
-        (tmp_path / f"{pid}.json").write_text(json.dumps(data))
+        (tmp_path / f"{pid}.json").write_text(json.dumps(data), encoding="utf-8")
         return tmp_path / f"{pid}.json"
 
     return write
@@ -61,9 +61,9 @@ def test_the_harness_words_stay_in_the_driver(sidecars):
 
 
 def test_a_malformed_sidecar_is_skipped_and_the_rest_are_read(sidecars, tmp_path):
-    (tmp_path / "7.json").write_text("{not json")
-    (tmp_path / "8.json").write_text(json.dumps(["a", "list"]))
-    (tmp_path / "9.json").write_text(json.dumps({"sessionId": "s9"}))   # no status
+    (tmp_path / "7.json").write_text("{not json", encoding="utf-8")
+    (tmp_path / "8.json").write_text(json.dumps(["a", "list"]), encoding="utf-8")
+    (tmp_path / "9.json").write_text(json.dumps({"sessionId": "s9"}), encoding="utf-8")   # no status
     sidecars(1, "sess-a", "busy", NOW * 1000)
     assert [s.id for s in cc.sessions()] == ["sess-a"]
 

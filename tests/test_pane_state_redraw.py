@@ -56,7 +56,7 @@ def _sampler():
             found: set[int] = set()
             for task in Path(f"/proc/{pid}/task").glob("*/children"):
                 try:
-                    found.update(int(x) for x in task.read_text().split())
+                    found.update(int(x) for x in task.read_text(encoding="utf-8").split())
                 except OSError:
                     pass
             return found

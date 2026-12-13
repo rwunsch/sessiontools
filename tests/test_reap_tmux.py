@@ -111,12 +111,12 @@ class Server:
         self.socket = f"st146-{secrets.token_hex(3)}"
         self.bin = tmp / "bin"
         self.bin.mkdir()
-        (self.bin / "pager").write_text(f"#!{sys.executable}\n{PAGER}")
+        (self.bin / "pager").write_text(f"#!{sys.executable}\n{PAGER}", encoding="utf-8")
         (self.bin / "pager").chmod(0o755)
-        (self.bin / "tm").write_text(f"#!{sys.executable}\n{FAKE_TM}")
+        (self.bin / "tm").write_text(f"#!{sys.executable}\n{FAKE_TM}", encoding="utf-8")
         (self.bin / "tm").chmod(0o755)
         self.fake = tmp / "fake_claude.py"
-        self.fake.write_text(FAKE_CLAUDE)
+        self.fake.write_text(FAKE_CLAUDE, encoding="utf-8")
         self.sidecars = Path(os.environ["SESSION_SIDECAR_DIR"])
         out = self.tmux("new-session", "-d", "-x", "200", "-y", "50", "-P", "-F", "#{pane_id}",
                         "sleep 300")
@@ -159,7 +159,7 @@ class Server:
         t0 = time.monotonic()
         while True:
             for path in self.sidecars.glob("*.json"):
-                data = json.loads(path.read_text())
+                data = json.loads(path.read_text(encoding="utf-8"))
                 if self.pane_of(data["pid"]) == pane:
                     return data
             assert time.monotonic() - t0 < 10, f"no sidecar from {pane}"
@@ -175,13 +175,13 @@ class Server:
 
     def rewrite(self, pid: int, **changes) -> None:
         path = self.sidecars / f"{pid}.json"
-        data = {**json.loads(path.read_text()), **changes}
-        path.write_text(json.dumps(data))
+        data = {**json.loads(path.read_text(encoding="utf-8")), **changes}
+        path.write_text(json.dumps(data), encoding="utf-8")
 
     def every_kid(self) -> list[int]:
         out = []
         for path in self.sidecars.glob("*.json"):
-            out += json.loads(path.read_text()).get("kids", [])
+            out += json.loads(path.read_text(encoding="utf-8")).get("kids", [])
         return out
 
 
@@ -231,12 +231,12 @@ def store(tmp_path):
     root = tmp_path / "store"
     root.mkdir()
     git(root, "init", "-q")
-    (root / ".gitignore").write_text("**/worktree/\n")
+    (root / ".gitignore").write_text("**/worktree/\n", encoding="utf-8")
     dirs = {t: task_dir(root, t, s) for t, s in
             (("ST-1", "completed"), ("ST-2", "active"), ("ST-3", "completed"))}
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "seed")
-    (dirs["ST-3"] / "unsaved.md").write_text("draft\n")
+    (dirs["ST-3"] / "unsaved.md").write_text("draft\n", encoding="utf-8")
     (root / "nowhere").mkdir()
     dirs["none"] = root / "nowhere"
     return dirs
@@ -280,8 +280,8 @@ def test_yes_closes_only_the_done_free_panes_on_a_private_server(server, store, 
     pair = []
     t0 = time.monotonic()
     while len(pair) < 2:
-        pair = [json.loads(p.read_text()) for p in server.sidecars.glob("*.json")
-                if "two" in json.loads(p.read_text())["name"]]
+        pair = [json.loads(p.read_text(encoding="utf-8")) for p in server.sidecars.glob("*.json")
+                if "two" in json.loads(p.read_text(encoding="utf-8"))["name"]]
         assert time.monotonic() - t0 < 10
         time.sleep(0.05)
     windows = server.panes()
@@ -325,7 +325,7 @@ def test_yes_closes_only_the_done_free_panes_on_a_private_server(server, store, 
     for key in closed:
         assert f"closed {info[key]['sessionId'][:8]} ({info[key]['name']})" in out
 
-    log = (Path(os.environ["HOME"]) / ".sessionkit/tools/log/reap.log").read_text().splitlines()
+    log = (Path(os.environ["HOME"]) / ".sessionkit/tools/log/reap.log").read_text(encoding="utf-8").splitlines()
     assert sorted(line.split("\t")[5] for line in log) == ["closed"] * 4
     assert all(f"\t{server.socket}:%" in line for line in log)
 
@@ -370,7 +370,7 @@ def test_a_listener_that_outlives_its_seat_is_named_and_left_alone(server, store
     for pid in data["kids"]:                         # named, and never killed
         assert alive(pid)
         assert f"{pid} (" in out
-    line = (Path(os.environ["HOME"]) / ".sessionkit/tools/log/reap.log").read_text()
+    line = (Path(os.environ["HOME"]) / ".sessionkit/tools/log/reap.log").read_text(encoding="utf-8")
     assert "\tfailed\t" in line
 
 
@@ -388,10 +388,10 @@ def test_an_ambiguous_short_exits_2_and_closes_nothing(server, store, capsys):
 
 def _marked(marker: Path) -> int:
     t0 = time.monotonic()
-    while not (marker.exists() and marker.read_text().strip()):
+    while not (marker.exists() and marker.read_text(encoding="utf-8").strip()):
         assert time.monotonic() - t0 < 10, f"no {marker.name}"
         time.sleep(0.05)
-    return int(marker.read_text())
+    return int(marker.read_text(encoding="utf-8"))
 
 
 def test_a_pane_that_holds_another_process_beside_the_seat_is_kept(server, store, capsys):
@@ -515,7 +515,7 @@ def test_a_process_merely_called_tm_is_not_the_launcher(server, store, tmp_path,
     ran)."""
     impostor = tmp_path / "elsewhere" / "tm"
     impostor.parent.mkdir()
-    impostor.write_text((server.bin / "tm").read_text())
+    impostor.write_text((server.bin / "tm").read_text(encoding="utf-8"), encoding="utf-8")
     impostor.chmod(0o755)
     marker = store["ST-1"].parent / "impostor.pid"
     command = server.launched(store["ST-1"], "p+st-1.worker.impostor", extra="after",

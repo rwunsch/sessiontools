@@ -49,7 +49,7 @@ PROMPTED = 'start:\n  context:\n    system-prompt:\n      - "echo NEVER-ON-RESUM
 def write_transcript(home: Path, sid: str, cwd: str) -> None:
     project = home / ".claude" / "projects" / "-proj"
     project.mkdir(parents=True, exist_ok=True)
-    (project / f"{sid}.jsonl").write_text(json.dumps({"type": "user", "cwd": cwd}) + "\n")
+    (project / f"{sid}.jsonl").write_text(json.dumps({"type": "user", "cwd": cwd}) + "\n", encoding="utf-8")
 
 
 @pytest.fixture(params=["port"])
@@ -162,7 +162,7 @@ def test_a_resume_reads_neither_directory_setting(tmp_path, port_alone):
 def test_an_unkeyed_resume_of_a_keyed_session_warns_as_the_bridge_does(tmp_path, port_alone):
     pub = tmp_path / "agents" / "sessions" / SID / "session.pub"
     pub.parent.mkdir(parents=True)
-    pub.write_text("ssh-ed25519 AAAA test\n")
+    pub.write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
     port = dry_run(tmp_path, EFFORT, "--dry-run", "scout", "--resume", SID)
     assert "session was keyed; its key died with its process -- resuming UNKEYED" in port.stderr
 
@@ -255,7 +255,7 @@ def test_a_keyed_live_resume_mints_through_the_primitive_and_forks(tmp_path, cap
     assert plan.identity.keyed and plan.identity.session_id == STUB_SID
     assert plan.argv[plan.argv.index("--session-id") + 1] == STUB_SID
     assert plan.argv.count("--fork-session") == 1
-    assert "--agent-name scout" in Path(record).read_text()
+    assert "--agent-name scout" in Path(record).read_text(encoding="utf-8")
     assert f"keyed resume = FORK: {SID} continues as {STUB_SID}" in capsys.readouterr().err
 
 
@@ -274,7 +274,7 @@ def test_a_live_resume_execs_claude_in_the_recorded_cwd(tmp_path):
     assert argv[argv.index("--resume") + 1] == SID
     assert "--session-id" not in argv
     assert argv[-1].endswith("\n\nhi")
-    assert (record / "cwd").read_text() == str(born)
+    assert (record / "cwd").read_text(encoding="utf-8") == str(born)
     assert not (tmp_path / "agents" / "sessions").exists()
 
 

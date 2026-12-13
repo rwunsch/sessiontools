@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 
 from sessiontools import session_info
 
@@ -53,7 +54,7 @@ def pybin(tmp_path: Path) -> Path:
     bindir = tmp_path / "pybin"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     stub.chmod(0o755)
     return bindir
 
@@ -268,7 +269,7 @@ def marked_python(tmp_path: Path) -> tuple[Path, Path]:
     """A python that logs each start to a mark, then runs the real one."""
     mark = tmp_path / "started"
     py = tmp_path / "marked-python"
-    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n')
+    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     py.chmod(0o755)
     return py, mark
 
@@ -319,7 +320,7 @@ def test_a_python_that_crashes_is_silent(tmp_path, body, verb):
     bindir = tmp_path / "broken"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f"#!/bin/sh\n{body}\n")
+    stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     stub.chmod(0o755)
     assert_silent(run_shim(verb, payload(), dict(BOTH_ON), bindir))
 
@@ -359,11 +360,11 @@ def test_a_hook_dir_without_the_picker_is_silent(tmp_path, pybin):
     hooks = tmp_path / "plugin" / "hooks"
     hooks.mkdir(parents=True)
     shim = hooks / "session-info"
-    shim.write_text(SHIM.read_text())
+    shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
     shim.chmod(0o755)
     (tmp_path / "plugin" / "src").symlink_to(ROOT / "src")
     assert_silent(run_shim("title", payload(), dict(TITLE_ON), pybin, shim=shim))
-    (hooks / "pick-python.sh").write_text(PICKER.read_text())
+    (hooks / "pick-python.sh").write_text(PICKER.read_text(encoding="utf-8"), encoding="utf-8")
     emitted(run_shim("title", payload(), dict(TITLE_ON), pybin, shim=shim))
 
 
@@ -383,15 +384,16 @@ def test_agent_type_alone_is_a_main_session_and_still_emits(pybin, verb):
 
 # 7. The shim and the plugin wiring --------------------------------------------
 
+@posix_modes
 def test_the_shim_exists_is_executable_posix_sh_and_parses():
     assert SHIM.is_file()
     assert SHIM.stat().st_mode & stat.S_IXUSR
-    assert SHIM.read_text().startswith("#!/bin/sh\n")
+    assert SHIM.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
     assert subprocess.run(["/bin/sh", "-n", str(SHIM)], check=False).returncode == 0
 
 
 def test_the_shim_sources_the_one_picker_and_never_runs_a_bare_python3():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert '. "$here/pick-python.sh"' in text
     assert "pick() {" not in text and "SESSIONTOOLS_PYTHON:-" not in text
     code = [line for line in text.splitlines()
@@ -400,12 +402,12 @@ def test_the_shim_sources_the_one_picker_and_never_runs_a_bare_python3():
 
 
 def test_the_variable_names_agree_between_the_shim_and_the_module():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert session_info.TITLE_ENV in text and session_info.CONTEXT_ENV in text
 
 
 def test_hooks_json_registers_both_verbs_under_session_start():
-    spec = json.loads(HOOKS.read_text())
+    spec = json.loads(HOOKS.read_text(encoding="utf-8"))
     entries = spec["hooks"]["SessionStart"]
     hooks = [h for entry in entries for h in entry["hooks"]]
     commands = [h["command"] for h in hooks]
@@ -417,7 +419,7 @@ def test_hooks_json_registers_both_verbs_under_session_start():
 
 
 def test_hooks_json_says_what_they_do_and_how_to_switch_them_on():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     for word in ("session-info", "SessionStart", f"{session_info.TITLE_ENV}=on",
                  f"{session_info.CONTEXT_ENV}=on", session_info.LAUNCH_INFO_ENV,
                  "DEFAULT OFF", "/clear"):
@@ -425,7 +427,7 @@ def test_hooks_json_says_what_they_do_and_how_to_switch_them_on():
 
 
 def test_the_module_imports_only_the_standard_library():
-    imports = re.findall(r"^(?:from|import) ([\w.]+)", MODULE.read_text(), re.MULTILINE)
+    imports = re.findall(r"^(?:from|import) ([\w.]+)", MODULE.read_text(encoding="utf-8"), re.MULTILINE)
     assert {i.split(".")[0] for i in imports} <= {"__future__", "json", "os", "sys",
                                                   "collections"}, imports
 
@@ -570,7 +572,7 @@ def test_identity_no_python_or_a_crashing_one_is_silent(tmp_path, sessions):
     bindir = tmp_path / "broken"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text('#!/bin/sh\necho "Traceback: boom" >&2; exit 1\n')
+    stub.write_text('#!/bin/sh\necho "Traceback: boom" >&2; exit 1\n', encoding="utf-8")
     stub.chmod(0o755)
     assert_silent(run_shim("identity", payload(), roots(sessions), bindir))
 
@@ -596,10 +598,10 @@ def test_identity_the_module_rechecks_the_switch(sessions):
 
 
 def test_identity_is_registered_and_described():
-    spec = json.loads(HOOKS.read_text())
+    spec = json.loads(HOOKS.read_text(encoding="utf-8"))
     commands = [h["command"] for entry in spec["hooks"]["SessionStart"]
                 for h in entry["hooks"]]
     assert commands.count('"${CLAUDE_PLUGIN_ROOT}/hooks/session-info" identity') == 1
     description = spec["description"]
     assert session_info.IDENTITY_ENV in description and "identity.md" in description
-    assert session_info.IDENTITY_ENV in SHIM.read_text()
+    assert session_info.IDENTITY_ENV in SHIM.read_text(encoding="utf-8")

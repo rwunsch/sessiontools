@@ -63,9 +63,9 @@ def path_active(fake) -> None:
 
 def install_units() -> None:
     unit_dir().mkdir(parents=True, exist_ok=True)
-    (unit_dir() / PATH_UNIT).write_text("[Path]\n")
+    (unit_dir() / PATH_UNIT).write_text("[Path]\n", encoding="utf-8")
     (unit_dir() / SERVICE_UNIT).write_text(
-        "[Service]\nType=oneshot\nExecStart=/opt/st/bin/session default-model enforce\n")
+        "[Service]\nType=oneshot\nExecStart=/opt/st/bin/session default-model enforce\n", encoding="utf-8")
 
 
 # --- the units -------------------------------------------------------------------------
@@ -94,7 +94,7 @@ def test_on_writes_both_units_enables_the_path_and_runs_the_service_once(sd, cap
     assert rc == dm.OK, out + err
     files, _ = dmw.systemd_units(path_unit=PATH_UNIT, service_unit=SERVICE_UNIT)
     for name, text in files:
-        assert (unit_dir() / name).read_text() == text
+        assert (unit_dir() / name).read_text(encoding="utf-8") == text
         assert f"unit   {unit_dir() / name}" in out
     assert changing(sd) == [
         ["--user", "daemon-reload"],
@@ -111,7 +111,7 @@ def test_on_writes_both_units_enables_the_path_and_runs_the_service_once(sd, cap
 def test_on_writes_the_service_file_enabled(sd, capsys):
     path_active(sd)
     run(["on"], capsys)
-    rec = json.loads((settings.services_dir() / "default-model.json").read_text())
+    rec = json.loads((settings.services_dir() / "default-model.json").read_text(encoding="utf-8"))
     assert rec["label"] == agent.LABEL and rec["enabled"] is True and rec["kind"] == "on-demand"
     assert service_file.check(rec) == []
 
@@ -157,7 +157,7 @@ def test_on_dry_run_prints_both_units_and_changes_nothing(sd, capsys):
 def test_on_names_a_hand_installed_pair(sd, capsys):
     path_active(sd)
     unit_dir().mkdir(parents=True)
-    (unit_dir() / dmw.SYSTEMD_PATH_UNIT).write_text("[Path]\n")
+    (unit_dir() / dmw.SYSTEMD_PATH_UNIT).write_text("[Path]\n", encoding="utf-8")
     rc, out, _ = run(["on"], capsys)
     assert rc == dm.OK
     assert f"note   a hand-installed {dmw.SYSTEMD_PATH_UNIT} is there too" in out
@@ -168,7 +168,7 @@ def test_on_names_a_hand_installed_pair(sd, capsys):
 def test_a_pin_enforce_would_refuse_is_exit_3_with_nothing_written(sd, capsys, dry):
     folder = settings.host_dir(dm.SETTINGS_TOOL)[0]
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / "session.json").write_text(json.dumps({"model": {"default": "fable"}}))
+    (Path(folder) / "session.json").write_text(json.dumps({"model": {"default": "fable"}}), encoding="utf-8")
     rc, out, err = run(["on", *dry], capsys)
     assert rc == dm.REFUSED and out == ""
     assert err.rstrip().endswith("; nothing was changed")
@@ -186,7 +186,7 @@ def test_off_disables_the_path_removes_both_units_and_writes_the_file(sd, capsys
     assert changing(sd) == [["--user", "disable", "--now", PATH_UNIT],
                             ["--user", "daemon-reload"]]
     assert f"off    {agent.LABEL} (disabled); units removed: " in out
-    rec = json.loads((settings.services_dir() / "default-model.json").read_text())
+    rec = json.loads((settings.services_dir() / "default-model.json").read_text(encoding="utf-8"))
     assert rec["enabled"] is False
 
 

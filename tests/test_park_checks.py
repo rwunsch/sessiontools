@@ -99,7 +99,7 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
 def task_dir(root: Path, task_id: str = "WEB-9", status: str = "active") -> Path:
     d = root / "projects" / "p" / "tasks" / f"{task_id}_feat_x"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "README.md").write_text(f"---\ntask_id: {task_id}\ntitle: x\nstatus: {status}\n---\n")
+    (d / "README.md").write_text(f"---\ntask_id: {task_id}\ntitle: x\nstatus: {status}\n---\n", encoding="utf-8")
     return d
 
 
@@ -109,7 +109,7 @@ def store(tmp_path) -> Path:
     root = tmp_path / "store"
     root.mkdir()
     git(root, "init", "-q")
-    (root / ".gitignore").write_text("**/worktree/\n")
+    (root / ".gitignore").write_text("**/worktree/\n", encoding="utf-8")
     d = task_dir(root)
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "seed")
@@ -154,20 +154,20 @@ def test_a_cwd_deep_in_the_worktree_reads_its_task(store):
 
 
 def test_a_dirty_worktree_fails_and_names_the_path(store):
-    (store / "worktree" / "draft.py").write_text("x\n")
+    (store / "worktree" / "draft.py").write_text("x\n", encoding="utf-8")
     got = park.check_tree(str(store))
     assert got.word == park.FAIL and got.why == "task WEB-9: worktree dirty: ?? draft.py"
 
 
 def test_a_dirty_store_fails(store):
-    (store / "notes.md").write_text("unsaved\n")
+    (store / "notes.md").write_text("unsaved\n", encoding="utf-8")
     got = park.check_tree(str(store))
     assert got.word == park.FAIL and got.why.startswith("task WEB-9: store dirty: ?? ")
     assert got.why.endswith("WEB-9_feat_x/notes.md")
 
 
 def test_dirty_beats_unreadable(store, tmp_path):
-    (store / "draft.md").write_text("x\n")
+    (store / "draft.md").write_text("x\n", encoding="utf-8")
     (store / "worktree" / ".git").rename(tmp_path / "moved.git")   # no longer its own repo
     got = park.check_tree(str(store))
     assert got.word == park.FAIL and "worktree unreadable" in got.why and "store dirty" in got.why
@@ -179,7 +179,7 @@ def test_no_task_reads_the_cwd_repo(tmp_path):
     git(repo, "init", "-q")
     git(repo, "commit", "-q", "--allow-empty", "-m", "seed")
     assert park.check_tree(str(repo)) == park.Check("tree", park.PASS, "no task: cwd clean")
-    (repo / "scratch.txt").write_text("x\n")
+    (repo / "scratch.txt").write_text("x\n", encoding="utf-8")
     assert park.check_tree(str(repo)).word == park.FAIL
 
 
@@ -193,7 +193,7 @@ def test_a_cwd_outside_any_repo_is_unknown(tmp_path):
 def test_an_unreadable_task_readme_is_unknown(tmp_path):
     d = tmp_path / "t"
     d.mkdir()
-    (d / "README.md").write_text("---\n: [unclosed\n---\n")
+    (d / "README.md").write_text("---\n: [unclosed\n---\n", encoding="utf-8")
     got = park.check_tree(str(d))
     assert got.word == park.UNKNOWN and "README unreadable" in got.why
 
@@ -382,12 +382,12 @@ def claim(d: Path, slice_id: str, sid: str = SID, released: str | None = None) -
     (d / "harness" / ".claim").mkdir(parents=True, exist_ok=True)
     (d / "harness" / ".claim" / f"{slice_id}.json").write_text(json.dumps({
         "task_id": "WEB-9", "slice_id": slice_id, "session_id": sid,
-        "claimed_at": "2030-06-09T06:00:00+00:00", "released_at": released, "claim_history": []}))
+        "claimed_at": "2030-06-09T06:00:00+00:00", "released_at": released, "claim_history": []}), encoding="utf-8")
 
 
 def slate(d: Path, *slices: dict, name: str = "slices.json", key: str = "slices") -> None:
     (d / "harness").mkdir(exist_ok=True)
-    (d / "harness" / name).write_text(json.dumps({key: list(slices)}))
+    (d / "harness" / name).write_text(json.dumps({key: list(slices)}), encoding="utf-8")
 
 
 def test_no_harness_holds_no_claim(tmp_path):
@@ -435,7 +435,7 @@ def test_released_claims_and_other_sessions_claims_pass(tmp_path):
 def test_an_unparseable_claim_file_is_unknown(tmp_path):
     d = task_dir(tmp_path)
     (d / "harness" / ".claim").mkdir(parents=True)
-    (d / "harness" / ".claim" / "do-002.json").write_text("{not json")
+    (d / "harness" / ".claim" / "do-002.json").write_text("{not json", encoding="utf-8")
     got = park.check_claim(SID, str(d))
     assert got.word == park.UNKNOWN and "claim do-002.json unreadable" in got.why
 
@@ -443,7 +443,7 @@ def test_an_unparseable_claim_file_is_unknown(tmp_path):
 def test_an_unparseable_slate_is_unknown_but_a_held_claim_still_fails(tmp_path):
     d = task_dir(tmp_path)
     (d / "harness").mkdir()
-    (d / "harness" / "slices.json").write_text("[")
+    (d / "harness" / "slices.json").write_text("[", encoding="utf-8")
     assert park.check_claim(SID, str(d)).word == park.UNKNOWN
     claim(d, "do-002")
     assert park.check_claim(SID, str(d)).word == park.FAIL
@@ -491,7 +491,7 @@ def test_a_slate_that_cannot_be_stat_ed_is_unknown_not_pass(tmp_path):
     d = task_dir(tmp_path)
     vault = tmp_path / "vault"
     vault.mkdir()
-    (vault / "slices.json").write_text(json.dumps({"slices": []}))
+    (vault / "slices.json").write_text(json.dumps({"slices": []}), encoding="utf-8")
     (d / "harness").mkdir()
     (d / "harness" / "slices.json").symlink_to(vault / "slices.json")
     with locked(vault):
@@ -544,12 +544,12 @@ def mail(tmp_path, monkeypatch):
             if supersedes:
                 head += f"Supersedes: <{supersedes}>\n"
             p = self.dir / sub / f"17921{self.n:05d}.M1P1.host{info}"
-            p.write_text(head + "\nsecret body\n")
+            p.write_text(head + "\nsecret body\n", encoding="utf-8")
             return p
 
         def mark(self, *lines: str) -> None:
             self.marks.parent.mkdir(parents=True, exist_ok=True)
-            self.marks.write_text("".join(f"{ln}\n" for ln in lines))
+            self.marks.write_text("".join(f"{ln}\n" for ln in lines), encoding="utf-8")
 
         def check(self, subscribe: list[str] | None = None) -> park.Check:
             return park.check_mail(SID, self.env, [] if subscribe is None else subscribe)
@@ -572,7 +572,7 @@ def test_the_box_is_wherever_message_says_it_is(mail, tmp_path):
     elsewhere = tmp_path / "root" / "stores"
     (elsewhere / SID / "new").mkdir(parents=True)
     (elsewhere / SID / "cur").mkdir()
-    (elsewhere / SID / "new" / "1792100001.M1P1.host").write_text("Message-ID: <1.a@h>\n\nx\n")
+    (elsewhere / SID / "new" / "1792100001.M1P1.host").write_text("Message-ID: <1.a@h>\n\nx\n", encoding="utf-8")
     env = {**mail.env, **message_answers_from(elsewhere)}
     assert park.check_mail(SID, env, []) == park.Check("mail", park.FAIL, "1 unread: <1.a@h>")
 

@@ -39,7 +39,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from git_support import HOOKS_OFF, hermetic_env
+from git_support import BLANK_DIR, HOOKS_OFF, hermetic_env
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "release.py"
@@ -51,7 +51,9 @@ MAKE = shutil.which("make")
 # they are on disk, so the test checks the code under test, not HEAD's.
 OVERLAY = ("scripts/release.py", "pyproject.toml", "uv.lock", "CHANGELOG.md", ".claude-plugin")
 
-needs_uv_git = pytest.mark.skipif(UV is None or GIT is None, reason="uv and git are needed")
+needs_uv_git = pytest.mark.skipif(
+    UV is None or GIT is None or not (ROOT / ".git").exists(),
+    reason="uv, git and a git checkout of this repo (the test clones it) are needed")
 
 
 def load_release():
@@ -72,7 +74,7 @@ def env(cwd: Path) -> dict[str, str]:
         UV_PYTHON_DOWNLOADS="never",
         GIT_CONFIG_COUNT="1",
         GIT_CONFIG_KEY_0="core.hooksPath",
-        GIT_CONFIG_VALUE_0="/dev/null",
+        GIT_CONFIG_VALUE_0=BLANK_DIR,
     )
     return out
 
@@ -116,7 +118,7 @@ def clone(tmp_path: Path) -> Path:
 
 
 def version_of(repo: Path) -> str:
-    return tomllib.loads((repo / "pyproject.toml").read_text())["project"]["version"]
+    return tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 
 
 def root_line(lock: str) -> str:
@@ -153,12 +155,12 @@ def lock_python(repo: Path) -> str:
     pinned = run(repo, "uv", "python", "find")
     if pinned.returncode == 0:
         return pinned.stdout.strip()
-    spec = tomllib.loads((repo / "pyproject.toml").read_text())["project"]["requires-python"]
+    spec = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"]
     ranged = run(repo, "uv", "python", "find", spec)
     if ranged.returncode == 0:
         return ranged.stdout.strip()
     pin_file = repo / ".python-version"
-    pin = pin_file.read_text().strip() if pin_file.exists() else "(no .python-version)"
+    pin = pin_file.read_text(encoding="utf-8").strip() if pin_file.exists() else "(no .python-version)"
     pytest.skip(f"no Python interpreter for uv offline: neither the pinned {pin} nor any in "
                 f"requires-python {spec} is installed, and downloads are off "
                 f"(UV_PYTHON_DOWNLOADS=never). uv said: {ranged.stderr.strip()}")
@@ -205,7 +207,7 @@ def test_uv_version_is_frozen_on_both_paths(monkeypatch, spec: str, dry: bool) -
 
 @needs_uv_git
 def test_real_release_changes_only_the_root_lock_line(clone: Path) -> None:
-    before = (clone / "uv.lock").read_text()
+    before = (clone / "uv.lock").read_text(encoding="utf-8")
     old = version_of(clone)
     new = next_patch(old)
 
@@ -213,7 +215,7 @@ def test_real_release_changes_only_the_root_lock_line(clone: Path) -> None:
     assert out.returncode == 0, out.stdout + out.stderr
 
     assert version_of(clone) == new
-    after = (clone / "uv.lock").read_text()
+    after = (clone / "uv.lock").read_text(encoding="utf-8")
     a, b = before.splitlines(keepends=True), after.splitlines(keepends=True)
     assert len(a) == len(b), "uv.lock gained or lost lines: something re-locked"
     changed = [(x, y) for x, y in zip(a, b) if x != y]
@@ -236,19 +238,19 @@ def test_release_with_a_floor_pypi_does_not_have(clone: Path) -> None:
     """The family cut: a dependency floored at a release not yet on PyPI. A
     re-lock is unsatisfiable here; the release must not need one."""
     pyproject = clone / "pyproject.toml"
-    text = pyproject.read_text()
+    text = pyproject.read_text(encoding="utf-8")
     floored = re.sub(r'"jsonschema>=[^"]+"', '"jsonschema>=99.0.0"', text, count=1)
     assert floored != text
-    pyproject.write_text(floored)
+    pyproject.write_text(floored, encoding="utf-8")
     git(clone, "commit", "-q", "-am", "test: floor a dep at an unreleased version")
-    before = (clone / "uv.lock").read_text()
+    before = (clone / "uv.lock").read_text(encoding="utf-8")
     old = version_of(clone)
     new = next_patch(old)
 
     out = release(clone, "patch")
     assert out.returncode == 0, out.stdout + out.stderr
 
-    assert (clone / "uv.lock").read_text() == with_root(before, old, new)
+    assert (clone / "uv.lock").read_text(encoding="utf-8") == with_root(before, old, new)
     assert git(clone, "status", "--porcelain").strip() == ""
     assert not (clone / ".venv").exists(), "something synced an environment"
 
@@ -277,10 +279,10 @@ def test_lock_check_still_fails_on_a_stale_lock(clone: Path, edit) -> None:
     longer matches still fails it, on the same interpreter."""
     python = lock_python(clone)
     pyproject = clone / "pyproject.toml"
-    text = pyproject.read_text()
+    text = pyproject.read_text(encoding="utf-8")
     stale = edit(text)
     assert stale != text
-    pyproject.write_text(stale)
+    pyproject.write_text(stale, encoding="utf-8")
     check = lock_check(clone, python)
     assert check.returncode != 0, f"a stale uv.lock passed `uv lock --check`: {check.stdout}"
     assert "No interpreter found" not in check.stderr, check.stderr
@@ -343,9 +345,9 @@ def test_a_re_run_of_a_cut_release_leaves_the_tree_clean(clone: Path) -> None:
 
 def no_unreleased(repo: Path) -> None:
     changelog = repo / "CHANGELOG.md"
-    text = changelog.read_text()
+    text = changelog.read_text(encoding="utf-8")
     assert "## [Unreleased]" in text
-    changelog.write_text(text.replace("## [Unreleased]", "## [Pending]"))
+    changelog.write_text(text.replace("## [Unreleased]", "## [Pending]"), encoding="utf-8")
 
 
 def no_changelog(repo: Path) -> None:
@@ -354,10 +356,10 @@ def no_changelog(repo: Path) -> None:
 
 def manifest_without_version(repo: Path) -> None:
     plugin = repo / ".claude-plugin" / "plugin.json"
-    text = plugin.read_text()
+    text = plugin.read_text(encoding="utf-8")
     stripped = re.sub(r'"version"\s*:\s*"[^"]+",?', "", text, count=1)
     assert stripped != text
-    plugin.write_text(stripped)
+    plugin.write_text(stripped, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -435,9 +437,9 @@ def not_the_root_source(lock: str) -> str:
 @needs_uv_git
 def test_a_bad_lock_is_refused_before_anything_is_written(clone: Path, mangle, says: str, dry: bool) -> None:
     lock = clone / "uv.lock"
-    mangled = mangle(lock.read_text())
-    assert mangled != lock.read_text()
-    lock.write_text(mangled)
+    mangled = mangle(lock.read_text(encoding="utf-8"))
+    assert mangled != lock.read_text(encoding="utf-8")
+    lock.write_text(mangled, encoding="utf-8")
     git(clone, "commit", "-q", "-am", "test: a lock release.py must refuse")
     before = snapshot(clone)
     head = git(clone, "rev-parse", "HEAD")
@@ -457,7 +459,7 @@ def test_a_bad_lock_is_refused_before_anything_is_written(clone: Path, mangle, s
 
 def test_lock_root_finds_the_one_version_value() -> None:
     module = load_release()
-    lock = (ROOT / "uv.lock").read_text()
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
     start, end = module.lock_root(lock, NAME)
     assert lock[start:end] == version_of(ROOT)
     assert lock[:start].endswith(f'[[package]]\nname = "{NAME}"\nversion = "')
@@ -483,7 +485,7 @@ def test_missing_lock_is_refused(tmp_path: Path, monkeypatch) -> None:
 
 
 def release_recipe() -> list[str]:
-    lines = (ROOT / "Makefile").read_text().splitlines()
+    lines = (ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("release:"))
     recipe = []
     for line in lines[start + 1 :]:

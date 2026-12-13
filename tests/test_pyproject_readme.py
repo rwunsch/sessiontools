@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def project_table() -> dict:
-    return tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 
 
 def test_pyproject_names_the_readme():
@@ -25,4 +25,4 @@ def test_the_named_readme_exists_and_is_markdown():
     readme = ROOT / project_table()["readme"]
     assert readme.is_file()
     assert readme.suffix == ".md"
-    assert readme.read_text().strip(), "README.md is empty"
+    assert readme.read_text(encoding="utf-8").strip(), "README.md is empty"

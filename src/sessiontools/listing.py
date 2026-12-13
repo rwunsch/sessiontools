@@ -104,7 +104,7 @@ def _gitfile_points_somewhere(dotgit: Path) -> bool:
     False there, and up to 3.13 it raised and the walk climbed on past the
     `.git` file, where git stops."""
     try:
-        text = dotgit.read_text(errors="replace")
+        text = dotgit.read_text(errors="replace", encoding="utf-8")
     except OSError:
         return False
     first = text.splitlines()[0] if text else ""

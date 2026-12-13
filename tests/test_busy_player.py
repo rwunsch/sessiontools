@@ -24,7 +24,7 @@ def bin_with(tmp_path: Path, *names: str) -> str:
     folder.mkdir(exist_ok=True)
     for name in names:
         path = folder / name
-        path.write_text("#!/bin/sh\nexit 0\n")
+        path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         path.chmod(0o755)
     return str(folder)
 
@@ -99,7 +99,7 @@ def block(wav: Path, **extra) -> dict:
 @pytest.fixture
 def wav(tmp_path) -> Path:
     path = tmp_path / "s.wav"
-    path.write_text("RIFF")
+    path.write_text("RIFF", encoding="utf-8")
     return path
 
 
@@ -134,7 +134,7 @@ def test_any_other_player_is_silent(tmp_path, wav, player):
 
 
 def test_the_schema_allows_exactly_players():
-    schema = json.loads((ROOT / "settings" / "sounds.schema.json").read_text())
+    schema = json.loads((ROOT / "settings" / "sounds.schema.json").read_text(encoding="utf-8"))
     enum = schema["properties"]["busy"]["properties"]["player"]["enum"]
     assert set(enum) == busy.PLAYERS
     assert set(LINUX) <= set(enum)

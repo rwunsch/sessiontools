@@ -241,14 +241,14 @@ def test_band_follows_a_seat_layers_soft_line(projects, capsys):
     used = json.loads(_run([SID[:8], "--json"], capsys)[1])["used"]
     session = Path(os.environ["SESSIONS_DIR"]) / SID / "settings"
     (session / "session.d").mkdir(parents=True)
-    (session / "session.d" / "00-birth.json").write_text(json.dumps({"seat": "st-78-w"}))
+    (session / "session.d" / "00-birth.json").write_text(json.dumps({"seat": "st-78-w"}), encoding="utf-8")
     seat = Path(os.environ["HOME"]) / ".session" / "seats" / "st-78-w" / "settings"
     seat.mkdir(parents=True)
-    (seat / "session.json").write_text(json.dumps({"settle": {"soft": {"at": used}}}))
+    (seat / "session.json").write_text(json.dumps({"settle": {"soft": {"at": used}}}), encoding="utf-8")
     code, out, err = _run([SID[:8], "--json"], capsys)
     assert (code, err) == (0, "")
     assert json.loads(out)["band"] == band_mod.OVER
-    (seat / "session.json").write_text(json.dumps({"settle": {"soft": {"at": used * 100}}}))
+    (seat / "session.json").write_text(json.dumps({"settle": {"soft": {"at": used * 100}}}), encoding="utf-8")
     assert json.loads(_run([SID[:8], "--json"], capsys)[1])["band"] == band_mod.OK
 
 
@@ -272,7 +272,7 @@ def test_band_reads_the_sessions_own_near_cut_without_a_note(projects, capsys, m
     used = json.loads(_run([SID[:8], "--parts", "--json"], capsys)[1])["used"]
     settings_dir = Path(os.environ["SESSIONS_DIR"]) / SID / "settings"
     settings_dir.mkdir(parents=True)
-    (settings_dir / "session.json").write_text(json.dumps({"context": {"near_pct": 50}}))
+    (settings_dir / "session.json").write_text(json.dumps({"context": {"near_pct": 50}}), encoding="utf-8")
     _settle_at(str(int(used / 0.6)))   # used is 60% of it
     code, out, err = _run([SID[:8], "--parts", "--json"], capsys)
     assert (code, err) == (0, "")
@@ -330,7 +330,7 @@ def test_the_bare_json_band_reads_the_sessions_own_near_cut(projects, capsys, mo
     used = json.loads(_run([SID[:8], "--json"], capsys)[1])["used"]
     settings_dir = Path(os.environ["SESSIONS_DIR"]) / SID / "settings"
     settings_dir.mkdir(parents=True)
-    (settings_dir / "session.json").write_text(json.dumps({"context": {"near_pct": 50}}))
+    (settings_dir / "session.json").write_text(json.dumps({"context": {"near_pct": 50}}), encoding="utf-8")
     _settle_at(str(int(used / 0.6)))   # used is 60% of it
     code, out, err = _run([SID[:8], "--json"], capsys)
     assert (code, err) == (0, "")

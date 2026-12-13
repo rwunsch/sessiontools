@@ -59,16 +59,16 @@ class Env:
 
     def write_settings(self, data) -> None:
         self.settings.parent.mkdir(parents=True, exist_ok=True)
-        self.settings.write_text(json.dumps(data, indent=2) + "\n")
+        self.settings.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     def read_settings(self):
-        return json.loads(self.settings.read_text())
+        return json.loads(self.settings.read_text(encoding="utf-8"))
 
     def write_kit(self, name: str, data) -> Path:
         """Another kit host file: `claude-code.json` or `claude-code.d/<name>`."""
         path = self.kdir / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2) + "\n")
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return path
 
     @property
@@ -81,10 +81,10 @@ class Env:
 
     def write_claude_settings(self, data) -> None:
         self.cdir.mkdir(parents=True, exist_ok=True)
-        self.claude_settings.write_text(json.dumps(data, indent=2) + "\n")
+        self.claude_settings.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     def read_claude_settings(self):
-        return json.loads(self.claude_settings.read_text())
+        return json.loads(self.claude_settings.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -199,20 +199,20 @@ def test_an_existing_settings_json_keeps_its_keys_order_and_mode(env, capsys):
     assert list(data) == ["zeta", "model", "hooks", "alpha", "statusLine"]
     assert data["statusLine"] == OURS
     assert os.stat(env.settings).st_mode & 0o777 == 0o600
-    assert env.settings.read_text().endswith("}\n")
+    assert env.settings.read_text(encoding="utf-8").endswith("}\n")
 
 
 def test_a_symlinked_settings_json_stays_a_link(env, capsys):
     dotfiles = env.root / "dotfiles"
     dotfiles.mkdir()
     real = dotfiles / "claude-settings.json"
-    real.write_text('{"model": "opus"}\n')
+    real.write_text('{"model": "opus"}\n', encoding="utf-8")
     env.settings.parent.mkdir(parents=True)
     env.settings.symlink_to(real)
     code, out, _err = run(capsys, "install")
     assert code == 0
     assert env.settings.is_symlink() and os.readlink(env.settings) == str(real)
-    assert json.loads(real.read_text()) == {"model": "opus", "statusLine": OURS}
+    assert json.loads(real.read_text(encoding="utf-8")) == {"model": "opus", "statusLine": OURS}
     assert f"written at {real}" in out
 
 
@@ -442,7 +442,7 @@ def test_O_refuses_and_prints_the_value_verbatim(env, capsys, value):
 
 def test_O_another_path_is_named(env, capsys):
     theirs = env.root / "their-line.sh"
-    theirs.write_text("#!/bin/sh\necho theirs\n")
+    theirs.write_text("#!/bin/sh\necho theirs\n", encoding="utf-8")
     env.write_settings({"statusLine": {"type": "command", "command": str(theirs)}})
     code, _out, err = run(capsys, "install")
     assert code == 3 and f"you've already got one: {theirs}" in err
@@ -457,7 +457,7 @@ def test_a_refusal_shows_our_line_from_the_sample(env, capsys):
 
 def test_O_force_backs_up_both_and_never_touches_their_file(env, capsys):
     theirs = env.root / "their-line.sh"
-    theirs.write_text("#!/bin/sh\necho theirs\n")
+    theirs.write_text("#!/bin/sh\necho theirs\n", encoding="utf-8")
     their_stat = os.stat(theirs)
     old_entry = {"type": "command", "command": str(theirs), "padding": 0,
                  "refreshInterval": 3, "x-mine": "kept"}
@@ -476,7 +476,7 @@ def test_O_force_backs_up_both_and_never_touches_their_file(env, capsys):
     assert list(data) == ["a", "statusLine", "z"]
     assert data["statusLine"] == {"type": "command", "command": OURS["command"],
                                   "padding": 0, "refreshInterval": 3, "x-mine": "kept"}
-    assert theirs.read_text() == "#!/bin/sh\necho theirs\n"
+    assert theirs.read_text(encoding="utf-8") == "#!/bin/sh\necho theirs\n"
     assert os.stat(theirs).st_mtime_ns == their_stat.st_mtime_ns
     assert f"(was: {json.dumps(old_entry)})" in out
 
@@ -489,14 +489,14 @@ def test_O_force_with_a_symlinked_settings_json_backs_up_its_bytes(env, capsys):
     real = dotfiles / "claude-settings.json"
     old = json.dumps({"model": "opus", "statusLine": {"type": "command",
                                                       "command": "echo theirs"}}) + "\n"
-    real.write_text(old)
+    real.write_text(old, encoding="utf-8")
     env.settings.parent.mkdir(parents=True)
     env.settings.symlink_to(real)
     assert run(capsys, "install", "--force")[0] == 0
     (bak,) = [b for b in backups(env) if b.name.startswith("50-statusline.json")]
-    assert not bak.is_symlink() and bak.read_text() == old
+    assert not bak.is_symlink() and bak.read_text(encoding="utf-8") == old
     assert env.settings.is_symlink() and os.readlink(env.settings) == str(real)
-    assert json.loads(real.read_text())["statusLine"]["command"] == OURS["command"]
+    assert json.loads(real.read_text(encoding="utf-8"))["statusLine"]["command"] == OURS["command"]
 
 
 def test_O_bash_of_our_path_under_force_backs_that_file_up(env, capsys):
@@ -557,7 +557,7 @@ def test_force_through_a_linked_kit_dir_backs_up_real_bytes(env, capsys, layout)
     assert baks["50-statusline.json"].read_bytes() == old
     assert baks["statusline.sh"].read_bytes() == FOREIGN
     assert linked.is_symlink() and os.readlink(drops / "50-statusline.json") == "d.data"
-    assert json.loads((drops / "d.data").read_text())["keep"] == 1
+    assert json.loads((drops / "d.data").read_text(encoding="utf-8"))["keep"] == 1
     assert "state C" in run(capsys, "install")[1]
 
 
@@ -597,7 +597,7 @@ def test_L_force_replaces_the_link_and_spares_its_target(env, capsys, entry):
 @pytest.mark.parametrize("force", [(), ("--force",)])
 def test_X_unreadable_settings_refuses(env, capsys, text, force):
     env.settings.parent.mkdir(parents=True)
-    env.settings.write_text(text)
+    env.settings.write_text(text, encoding="utf-8")
     before = snapshot(env.home)
     code, _out, err = run(capsys, "install", *force)
     assert code == 5
@@ -742,7 +742,7 @@ def test_a_git_repo_kit_dir_is_left_modified_never_committed(env, capsys):
     _git(env.kdir, "add", "statusline.sh", "claude-code.d/50-statusline.json")
     _git(env.kdir, "commit", "-q", "-m", "base")
     env.script.write_bytes(FOREIGN + b"# staged\n")
-    (env.kdir / "NOTES.md").write_text("unrelated staged work\n")
+    (env.kdir / "NOTES.md").write_text("unrelated staged work\n", encoding="utf-8")
     _git(env.kdir, "add", "statusline.sh", "NOTES.md")
     env.script.write_bytes(FOREIGN + b"# staged\n# and modified\n")
     head = _git(env.kdir, "rev-parse", "HEAD")
@@ -783,8 +783,8 @@ def test_check_an_older_copy_says_install_upgrades(env, capsys):
 def test_check_edited_and_diff_shows_the_edit(env, capsys):
     """check --diff reads the kit's copy (design review F6)."""
     run(capsys, "install")
-    text = env.script.read_text().replace('agent_part="Claude"', 'agent_part="Alice"')
-    env.script.write_text(text)
+    text = env.script.read_text(encoding="utf-8").replace('agent_part="Claude"', 'agent_part="Alice"')
+    env.script.write_text(text, encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 0 and "edited" in out and "check --diff" in out
     code, out, _err = run(capsys, "check", "--diff")
@@ -824,7 +824,7 @@ def test_check_another_entry(env, capsys):
 def test_check_unreadable_kit_settings(env, capsys, name):
     bad = env.kdir / name
     bad.parent.mkdir(parents=True)
-    bad.write_text("{nope")
+    bad.write_text("{nope", encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 5 and f"{bad} is unreadable" in out
 
@@ -866,7 +866,7 @@ def test_check_reports_a_project_status_line_without_failing(env, capsys, name):
     run(capsys, "install")
     proj = env.work / ".claude"
     proj.mkdir()
-    (proj / name).write_text('{"statusLine": {"type": "command", "command": "echo proj"}}')
+    (proj / name).write_text('{"statusLine": {"type": "command", "command": "echo proj"}}', encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 0
     assert (f"project: {proj / name} sets statusLine: it wins over ~/.claude's for a bare claude "
@@ -877,7 +877,7 @@ def test_check_a_project_disable_all_hooks_blocks(env, capsys):
     run(capsys, "install")
     proj = env.work / ".claude"
     proj.mkdir()
-    (proj / "settings.json").write_text('{"disableAllHooks": true}')
+    (proj / "settings.json").write_text('{"disableAllHooks": true}', encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 1 and f"project: {proj / 'settings.json'} sets disableAllHooks" in out
 
@@ -885,7 +885,7 @@ def test_check_a_project_disable_all_hooks_blocks(env, capsys):
 def test_check_reports_allow_managed_hooks_only(env, capsys):
     run(capsys, "install")
     env.managed.mkdir()
-    (env.managed / "managed-settings.json").write_text('{"allowManagedHooksOnly": true}')
+    (env.managed / "managed-settings.json").write_text('{"allowManagedHooksOnly": true}', encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 1
     assert "allowManagedHooksOnly" in out and "does not run on this machine" in out
@@ -895,9 +895,9 @@ def test_check_reads_managed_drop_ins(env, capsys):
     run(capsys, "install")
     drop = env.managed / "managed-settings.d"
     drop.mkdir(parents=True)
-    (drop / "20-line.json").write_text('{"statusLine": {"type": "command", "command": "corp"}}')
-    (drop / ".hidden.json").write_text('{"allowManagedHooksOnly": true}')
-    (drop / "notes.txt").write_text('{"allowManagedHooksOnly": true}')
+    (drop / "20-line.json").write_text('{"statusLine": {"type": "command", "command": "corp"}}', encoding="utf-8")
+    (drop / ".hidden.json").write_text('{"allowManagedHooksOnly": true}', encoding="utf-8")
+    (drop / "notes.txt").write_text('{"allowManagedHooksOnly": true}', encoding="utf-8")
     code, out, _err = run(capsys, "check")
     assert code == 1
     assert "20-line.json sets statusLine, which wins" in out
@@ -987,12 +987,12 @@ def test_a_claude_script_link_is_named_and_left(env, capsys):
 
 def test_an_unreadable_claude_settings_is_said_and_never_blocks_install(env, capsys):
     env.cdir.mkdir()
-    env.claude_settings.write_text("{nope")
+    env.claude_settings.write_text("{nope", encoding="utf-8")
     code, out, _err = run(capsys, "install")
     assert code == 0
     assert f"claude: {env.claude_settings} is unreadable (not JSON" in out
     assert "not ours to fix" in out
-    assert env.claude_settings.read_text() == "{nope"
+    assert env.claude_settings.read_text(encoding="utf-8") == "{nope"
 
 
 def test_claude_disable_all_hooks_blocks_check_but_not_install(env, capsys):
@@ -1035,7 +1035,7 @@ def test_claude_config_dir_is_the_dir_reported(env, capsys, monkeypatch):
     seed_claude(env)
     cfg = env.root / "cfg"
     cfg.mkdir()
-    (cfg / "settings.json").write_text('{"statusLine": "echo cfg"}')
+    (cfg / "settings.json").write_text('{"statusLine": "echo cfg"}', encoding="utf-8")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(cfg))
     _code, out, _err = run(capsys, "check")
     assert _claude_lines(out) == [
@@ -1054,7 +1054,7 @@ def test_nothing_in_claude_says_nothing(env, capsys):
 def test_sample_prints_the_sample_payload(capsys):
     code, out, _err = run(capsys, "sample")
     assert code == 0
-    assert out == sl.SAMPLE.read_text()
+    assert out == sl.SAMPLE.read_text(encoding="utf-8")
     assert json.loads(out)["model"]["display_name"] == "Opus 5.5"
 
 
@@ -1236,7 +1236,7 @@ def test_F5_with_no_script_writes_only_the_script(env, capsys):
 def test_X_any_unreadable_kit_host_file_refuses(env, capsys, name, force):
     bad = env.kdir / name
     bad.parent.mkdir(parents=True)
-    bad.write_text("{nope")
+    bad.write_text("{nope", encoding="utf-8")
     before = snapshot(env.home)
     code, out, err = run(capsys, "install", *force)
     assert code == 5 and "state X" in out
@@ -1322,7 +1322,7 @@ def _into_claude(env: Env, layout: str, target_root: Path) -> None:
         env.kdir.mkdir(parents=True)
         (env.kdir / "claude-code.d").symlink_to(target_root / "drops")
     elif layout == "drop-in":
-        (target_root / "mine.json").write_text('{"statusLine": "echo mine"}\n')
+        (target_root / "mine.json").write_text('{"statusLine": "echo mine"}\n', encoding="utf-8")
         env.settings.parent.mkdir(parents=True)
         env.settings.symlink_to(target_root / "mine.json")
     elif layout == "script":
@@ -1501,18 +1501,18 @@ def _seed(where: Path, kind: str, e: Env) -> list[Path]:
     where.mkdir(parents=True, exist_ok=True)
     settings = where / "settings.json"
     if kind == "no-entry":
-        settings.write_text('{"model": "opus", "hooks": {}}\n')
+        settings.write_text('{"model": "opus", "hooks": {}}\n', encoding="utf-8")
     elif kind == "st136":
         settings.write_text(json.dumps({"statusLine": {"type": "command",
-                                                       "command": str(where / "statusline.sh")}}))
+                                                       "command": str(where / "statusline.sh")}}), encoding="utf-8")
         (where / "statusline.sh").write_bytes(sl.stamped())
     elif kind == "known":
-        settings.write_text('{"statusLine": {"type": "command", "command": "echo mine"}}\n')
+        settings.write_text('{"statusLine": {"type": "command", "command": "echo mine"}}\n', encoding="utf-8")
         (where / "statusline.sh").write_bytes(FOREIGN)      # a KNOWN hand copy (patched in)
     elif kind == "linked":
         dotfiles = e.root / f"dotfiles-{where.name}"
         dotfiles.mkdir()
-        (dotfiles / "settings.json").write_text('{"statusLine": "echo linked"}\n')
+        (dotfiles / "settings.json").write_text('{"statusLine": "echo linked"}\n', encoding="utf-8")
         settings.symlink_to(dotfiles / "settings.json")
         return [dotfiles]
     return []
@@ -1558,7 +1558,7 @@ def test_the_guard_bites(env, guard):
     import tempfile
     (dotfiles,) = _seed(env.cdir, "linked", env)
     guard.watch(env.cdir)
-    with pytest.raises(PermissionError), open(dotfiles / "settings.json", "w") as f:
+    with pytest.raises(PermissionError), open(dotfiles / "settings.json", "w", encoding="utf-8") as f:
         f.write("{}")
     with pytest.raises(PermissionError):
         tempfile.mkstemp(dir=env.cdir)

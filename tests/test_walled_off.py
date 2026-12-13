@@ -199,9 +199,9 @@ def test_a_socket_that_cannot_be_asked_stops_nothing(monkeypatch):
     mine = os.environ["TMUX_TMPDIR"]
     ours = start_server(mine)
     refused = os.path.join(mine, "refused")
-    with open(refused, "w"):
+    with open(refused, "w", encoding="utf-8"):
         pass
-    with open(os.path.join(mine, "plain"), "w"):
+    with open(os.path.join(mine, "plain"), "w", encoding="utf-8"):
         pass
     os.symlink(os.path.join(mine, "nowhere"), os.path.join(mine, "dangling"))
     real_run = subprocess.run
@@ -244,7 +244,7 @@ def test_a_tmux_capable_env_that_reaches_the_hosts_pass_is_refused(tmp_path):
     host = tmp_path / "host-bin"
     host.mkdir()
     for name in WALLED_STUBS:
-        (host / name).write_text("#!/bin/sh\nexit 0\n")
+        (host / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (host / name).chmod(0o755)
     with pytest.raises(pytest.fail.Exception, match="not the walled stub"):
         private_env({"PATH": f"{host}{os.pathsep}{walled_bin()}"})
@@ -258,7 +258,7 @@ def test_the_wall_is_compared_by_real_path(tmp_path):
     host = tmp_path / "host-bin"
     host.mkdir()
     for name in WALLED_STUBS:
-        (host / name).write_text("#!/bin/sh\nexit 0\n")
+        (host / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (host / name).chmod(0o755)
     # `..` resolves physically (from /private/tmp/...), so count from there
     real = os.path.realpath

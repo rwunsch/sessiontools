@@ -87,8 +87,8 @@ def test_the_writer_never_sees_claude_code_agent(tmp_path):
     the agent reaches the vendor only as `--agent`. A writer that reads
     CLAUDE_CODE_AGENT before the vendor runs would read nothing."""
     _session, record, _env = _respawned_launch(tmp_path)
-    assert (record / "agent-env").read_text() == "<unset>"
-    argv = (record / "argv").read_text().split("\0")
+    assert (record / "agent-env").read_text(encoding="utf-8") == "<unset>"
+    argv = (record / "argv").read_text(encoding="utf-8").split("\0")
     assert "--agent" in argv and argv[argv.index("--agent") + 1] == AGENT
 
 
@@ -96,8 +96,8 @@ def test_a_named_agents_own_launch_says_its_seat(tmp_path):
     """THE REPRO. The block, as the agent reads it at startup, names the
     seat the launch just claimed, the same seat `session list` shows."""
     session, record, _env = _respawned_launch(tmp_path)
-    block = (session / bi.IDENTITY_FILE).read_text()
-    assert block == (record / "identity-before-vendor").read_text()
+    block = (session / bi.IDENTITY_FILE).read_text(encoding="utf-8")
+    assert block == (record / "identity-before-vendor").read_text(encoding="utf-8")
     assert f"- **Seat**: {AGENT}\n" in block, block
 
 
@@ -108,7 +108,7 @@ def test_a_spawners_n_launch_takes_no_claim_and_stays_none(tmp_path):
     list` shows `-` and the block says none: the two still agree."""
     session, _record, env = _respawned_launch(tmp_path, "-n", "scout+x")
     assert holders.read_claim(AGENT, env) is None
-    block = (session / bi.IDENTITY_FILE).read_text()
+    block = (session / bi.IDENTITY_FILE).read_text(encoding="utf-8")
     assert "- **Seat**: none (no seat)\n" in block, block
 
 
@@ -116,7 +116,7 @@ def test_seat_typed_on_the_line_wins_over_the_claim(tmp_path):
     """`--seat` names the seat outright; the front-door claim does not
     override it."""
     session, _record, _env = _respawned_launch(tmp_path, before=("--seat", "other+super"))
-    block = (session / bi.IDENTITY_FILE).read_text()
+    block = (session / bi.IDENTITY_FILE).read_text(encoding="utf-8")
     assert "- **Seat**: other+super\n" in block, block
 
 
@@ -155,13 +155,13 @@ def _proc_start() -> str:
 def _born_live(env: dict, sid: str, pid: int, agent: str) -> None:
     settings = Path(env["SESSIONS_DIR"]) / sid / "settings"
     settings.mkdir(parents=True, exist_ok=True)
-    (settings / "session.json").write_text(json.dumps({"agent": agent}))
+    (settings / "session.json").write_text(json.dumps({"agent": agent}), encoding="utf-8")
     sidecars = Path(env["SESSION_SIDECAR_DIR"])
     sidecars.mkdir(parents=True, exist_ok=True)
     (sidecars / f"{pid}-{sid[:4]}.json").write_text(json.dumps({
         "pid": pid, "sessionId": sid, "status": "idle",
         "updatedAt": int(time.time() * 1000), "startedAt": int(STARTED * 1000),
-        "procStart": _proc_start(), "cwd": "/nowhere", "agent": agent}))
+        "procStart": _proc_start(), "cwd": "/nowhere", "agent": agent}), encoding="utf-8")
 
 
 def _claim(env: dict, sid: str | None, pid: int) -> None:

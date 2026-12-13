@@ -20,7 +20,7 @@ def write_session_settings(root: Path, data, name: str = "session.json") -> Path
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return path
 
 

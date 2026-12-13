@@ -81,7 +81,7 @@ def complete(script: Path, queries: list[tuple[str, ...]]) -> list[list[str]]:
 @pytest.fixture(scope="module")
 def script(tmp_path_factory) -> Path:
     p = tmp_path_factory.mktemp("drift") / "session.bash"
-    p.write_text(completion.script("bash"))
+    p.write_text(completion.script("bash"), encoding="utf-8")
     return p
 
 
@@ -283,10 +283,10 @@ def test_the_named_sub_verbs(script, path, subs):
 # --- the checks catch drift ------------------------------------------------------------------------
 
 def _mutated(script: Path, tmp_path: Path, old: str, new: str) -> Path:
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     assert old in text
     p = tmp_path / "mutated.bash"
-    p.write_text(text.replace(old, new, 1))
+    p.write_text(text.replace(old, new, 1), encoding="utf-8")
     return p
 
 

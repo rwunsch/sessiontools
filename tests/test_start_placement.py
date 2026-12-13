@@ -509,7 +509,7 @@ def test_bare_words_go_to_a_0600_file_never_the_pane_line(tmp_path, monkeypatch,
     assert code == EXIT_OK, capsys.readouterr().err
     path = Path(call.message_file)
     assert path == state / "launches" / call.token / "first-message.md"
-    assert path.read_text() == "review the auth"
+    assert path.read_text(encoding="utf-8") == "review the auth"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
     assert call.line == shlex.join(["session", "start", "--first-message-file", str(path),
@@ -742,7 +742,7 @@ def write_session_shim(bin_dir: Path) -> None:
     own cli, through the venv's interpreter by its absolute path, so the
     pane's PATH and environment still name no venv."""
     shim = bin_dir / "session"
-    shim.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -m sessiontools.cli "$@"\n')
+    shim.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -m sessiontools.cli "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
 
 
@@ -755,7 +755,7 @@ def e2e_env(tmp_path, front_matter="claude:\n  effort: high\n", extra_env=None,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     stub = bin_dir / "claude"
-    stub.write_text(stub_body % {"dir": record})
+    stub.write_text(stub_body % {"dir": record}, encoding="utf-8")
     stub.chmod(0o755)
     if shim:
         write_session_shim(bin_dir)
@@ -830,13 +830,13 @@ def test_tmux_placement_lands_and_the_pane_sees_no_venv(tmp_path):
     assert "of session 'eng' (created)" in result.stdout
     assert pane_ran(record, window_id_of(result.stdout)), f"the pane never ran the vendor: {result.stdout}"
     argv = recorded_argv(record)
-    sid = (record / "session-id-env").read_text()
+    sid = (record / "session-id-env").read_text(encoding="utf-8")
     assert sid and argv[argv.index("--session-id") + 1] == sid
     root = tmp_path / "agents"
-    assert (root / "sessions" / sid / "session-id").read_text() == sid
+    assert (root / "sessions" / sid / "session-id").read_text(encoding="utf-8") == sid
     # the venv scrub holds IN THE PANE, not just in the harness
-    assert (record / "virtual-env").read_text() == ""
-    assert os.path.join(sys.prefix, "bin") not in (record / "path").read_text().split(":")
+    assert (record / "virtual-env").read_text(encoding="utf-8") == ""
+    assert os.path.join(sys.prefix, "bin") not in (record / "path").read_text(encoding="utf-8").split(":")
     # no trampoline anywhere: the pane ran `session start` itself (ST-285)
     assert not (root / "sessions" / sid / "launch.sh").exists()
     assert not list((tmp_path / "tmpdir").glob("session-start-pane-*"))
@@ -850,8 +850,8 @@ def test_a_space_in_the_agents_dir_still_lands_the_pane(tmp_path):
     result, record, _work = tmux_launch_e2e(spaced, "--tmux-target", "eng", "scout")
     assert result.returncode == 0, result.stderr
     assert pane_ran(record, window_id_of(result.stdout)), f"the pane never ran the vendor: {result.stdout}"
-    sid = (record / "session-id-env").read_text()
-    assert (spaced / "agents" / "sessions" / sid / "session-id").read_text() == sid
+    sid = (record / "session-id-env").read_text(encoding="utf-8")
+    assert (spaced / "agents" / "sessions" / sid / "session-id").read_text(encoding="utf-8") == sid
 
 
 @needs_tmux
@@ -865,18 +865,18 @@ def test_a_declared_variable_lives_in_the_pane_and_nowhere_else(tmp_path):
         front_matter="environment:\n  variables:\n    CA209_HYGIENE: pane-only\n")
     assert result.returncode == 0, result.stderr
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
-    assert (record / "declared-var").read_text() == "pane-only"
+    assert (record / "declared-var").read_text(encoding="utf-8") == "pane-only"
     for scope in (["-g"], ["-t", "=eng"]):
         dump = tmux_in("show-environment", *scope).stdout
         assert "CA209_HYGIENE" not in dump, f"reached the tmux SERVER ({scope}): {dump}"
     probe = tmp_path / "sibling-env"
     sibling = tmp_path / "sibling.sh"
     sibling.write_text(f'#!/usr/bin/env bash\nprintf "%s" "${{CA209_HYGIENE:-<unset>}}" '
-                       f'> "{probe}"\nsleep 30\n')
+                       f'> "{probe}"\nsleep 30\n', encoding="utf-8")
     sibling.chmod(0o755)
     assert tmux_in("new-window", "-d", "-t", "=eng:", str(sibling)).returncode == 0
     assert wait_for(probe.exists), "the sibling pane never ran"
-    assert probe.read_text() == "<unset>"
+    assert probe.read_text(encoding="utf-8") == "<unset>"
 
 
 @needs_tmux
@@ -987,16 +987,16 @@ def test_keyed_in_pane_reaper_watches_the_panes_own_pid(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "-- session id minted in the pane" in result.stdout
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
-    key_argv = Path(key_record).read_text().split()
+    key_argv = Path(key_record).read_text(encoding="utf-8").split()
     assert key_argv[:4] == ["--agent-name", "scout", "--session-dir",
                             str(tmp_path / "agents" / "sessions")]
-    assert key_argv[key_argv.index("--reap-pid") + 1] == (record / "pid").read_text()
+    assert key_argv[key_argv.index("--reap-pid") + 1] == (record / "pid").read_text(encoding="utf-8")
     # the vendor really got the id the pane's own launch minted
     argv = recorded_argv(record)
     assert argv[argv.index("--session-id") + 1] == STUB_SID
-    assert (record / "session-id-env").read_text() == STUB_SID
+    assert (record / "session-id-env").read_text(encoding="utf-8") == STUB_SID
     anchor = tmp_path / "agents" / "sessions" / STUB_SID / "session-id"
-    assert wait_for(anchor.exists) and anchor.read_text() == STUB_SID
+    assert wait_for(anchor.exists) and anchor.read_text(encoding="utf-8") == STUB_SID
 
 
 @needs_tmux
@@ -1016,7 +1016,7 @@ def test_inherited_agent_pid_is_never_the_traps_target(tmp_path):
                        "CLAUDE_SESSION_ID": "the-launchers-own-session"})
         assert result.returncode == 0, result.stderr
         assert pane_ran(record, window_id_of(result.stdout)), result.stdout
-        assert (record / "session-id-env").read_text() == STUB_SID
+        assert (record / "session-id-env").read_text(encoding="utf-8") == STUB_SID
         assert tmux_in("kill-window", "-t", window_id_of(result.stdout)).returncode == 0
         time.sleep(2)   # give a wrong trap its chance to fire
         assert canary.poll() is None, "the pane's reap killed the pid it INHERITED"
@@ -1051,10 +1051,10 @@ def test_a_start_inside_a_seat_hands_nobody_the_parents_session_id(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "(created)" in result.stdout                # this launch birthed the server
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
-    new_id = (record / "session-id-env").read_text()
+    new_id = (record / "session-id-env").read_text(encoding="utf-8")
     assert new_id and new_id != parent
-    assert seen.read_text() == f"<unset> {new_id}"     # the generator
-    assert (record / "code-session-id-env").read_text() == "<unset>"   # the agent
+    assert seen.read_text(encoding="utf-8") == f"<unset> {new_id}"     # the generator
+    assert (record / "code-session-id-env").read_text(encoding="utf-8") == "<unset>"   # the agent
     server = tmux_in("show-environment", "-g").stdout
     assert parent not in server, "the server was born holding the parent's ids"
     assert tmux_in("kill-window", "-t", window_id_of(result.stdout)).returncode == 0
@@ -1081,7 +1081,7 @@ def test_an_unkeyed_start_inside_a_keyed_seat_hands_no_pane_the_parents_signing_
     assert result.returncode == 0, result.stderr
     assert "(created)" in result.stdout                # this launch birthed the server
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
-    seen = {key: (record / f"git-{key}").read_text() for key in SIGNING_KEYS}
+    seen = {key: (record / f"git-{key}").read_text(encoding="utf-8") for key in SIGNING_KEYS}
     server = tmux_in("show-environment", "-g").stdout
     assert tmux_in("kill-window", "-t", window_id_of(result.stdout)).returncode == 0
     assert seen == dict.fromkeys(SIGNING_KEYS, "<unset>")                 # the agent
@@ -1158,7 +1158,7 @@ def test_pane_lifetime_keyed_agent_and_reaper_die_with_the_pane(tmp_path):
     wrapper = tmp_path / "key-init-no-register"
     real_home = (pwd.getpwuid(os.getuid()).pw_dir if pwd else os.path.expanduser("~"))    # the wall sets HOME to a tmp dir
     wrapper.write_text(f'#!/usr/bin/env bash\nHOME={shlex.quote(real_home)} '
-                       f'exec "{REAL_KEY_INIT}" "$@" --no-register\n')
+                       f'exec "{REAL_KEY_INIT}" "$@" --no-register\n', encoding="utf-8")
     wrapper.chmod(0o755)
     result, record, _work = tmux_launch_e2e(
         tmp_path, "--tmux-target", "life", "--keyed", "scout",
@@ -1167,9 +1167,9 @@ def test_pane_lifetime_keyed_agent_and_reaper_die_with_the_pane(tmp_path):
     assert tmux_in("show-environment", "-g", "HOME").stdout.strip() == \
         f"HOME={tmp_path / 'home'}", "the private server was started with the real HOME"
     sock_file = record / "agent-sock"
-    assert wait_for(lambda: sock_file.exists() and sock_file.read_text(), timeout=45), \
+    assert wait_for(lambda: sock_file.exists() and sock_file.read_text(encoding="utf-8"), timeout=45), \
         "the keyed pane never booted: key birth failed in the pane?"
-    sock = sock_file.read_text()
+    sock = sock_file.read_text(encoding="utf-8")
 
     def agent_answers():
         probe = subprocess.run(["ssh-add", "-l"], capture_output=True, text=True, check=False,
@@ -1219,7 +1219,7 @@ def pane_fact(target: str, fmt: str) -> str:
 def the_record(tmp_path, sid: str) -> dict:
     from sessiontools.start.record import parse_command
     return parse_command((tmp_path / "agents" / "sessions" / sid / "launch" / "command")
-                         .read_text())
+                         .read_text(encoding="utf-8"))
 
 
 def message_file_in(start_command: str) -> Path:
@@ -1269,7 +1269,7 @@ def test_ii_no_first_message_word_in_the_pane_line_or_the_panes_argv(tmp_path):
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
     window_id = window_id_of(result.stdout)
     start_command = pane_fact(window_id, "#{pane_start_command}")
-    pid = (record / "pid").read_text()
+    pid = (record / "pid").read_text(encoding="utf-8")
     argv = subprocess.run(["ps", "-ww", "-o", "args=", "-p", pid], capture_output=True,
                           text=True, check=False).stdout
     assert argv.strip(), "ps saw no pane process"
@@ -1280,10 +1280,10 @@ def test_ii_no_first_message_word_in_the_pane_line_or_the_panes_argv(tmp_path):
     assert "--first-message-file" in start_command and "--first-message-file-over 0" in \
         start_command
     message = message_file_in(start_command)
-    assert message.read_text() == "zebrafish quokka"
+    assert message.read_text(encoding="utf-8") == "zebrafish quokka"
     assert stat.S_IMODE(message.stat().st_mode) == 0o600
     assert stat.S_IMODE(message.parent.stat().st_mode) == 0o700
-    sid = (record / "session-id-env").read_text()
+    sid = (record / "session-id-env").read_text(encoding="utf-8")
     # RESIDUAL, named: the pane writes this record only after a `git
     # check-ignore` guard with a fixed 10 s budget (record.GIT_TIMEOUT_S). If
     # that one git call takes longer, the pane writes no record by design (a
@@ -1295,11 +1295,11 @@ def test_ii_no_first_message_word_in_the_pane_line_or_the_panes_argv(tmp_path):
         "session", "start", "--tmux-target", "eng", "scout", "zebrafish", "quokka",
         "--effort", "low"]
     assert shlex.split(fields["launch_dir"]) == [str(work)]
-    assert (record / "entered-env").read_text() == "<unset>"
-    assert (record / "record-env").read_text() == "<unset>"    # F2: unset after the record
+    assert (record / "entered-env").read_text(encoding="utf-8") == "<unset>"
+    assert (record / "record-env").read_text(encoding="utf-8") == "<unset>"    # F2: unset after the record
     # the vendor still got the message, by its pointer file
     pointed = [path for path in (tmp_path / "agents" / "sessions" / sid).rglob("*")
-               if path.is_file() and "zebrafish quokka" in path.read_text(errors="ignore")]
+               if path.is_file() and "zebrafish quokka" in path.read_text(errors="ignore", encoding="utf-8")]
     assert pointed, "the first message never reached the session's files"
 
 
@@ -1367,7 +1367,7 @@ def test_vi_a_respawn_rereads_the_file_and_records_the_pane_line(tmp_path):
     assert result.returncode == 0, result.stderr
     assert pane_ran(record, window_id_of(result.stdout)), result.stdout
     window_id = window_id_of(result.stdout)
-    first_sid = (record / "session-id-env").read_text()
+    first_sid = (record / "session-id-env").read_text(encoding="utf-8")
     start_command = pane_fact(window_id, "#{pane_start_command}")
     (record / "done").unlink()
     # A respawned pane's PATH is the respawning client's (measured, tmux
@@ -1378,7 +1378,7 @@ def test_vi_a_respawn_rereads_the_file_and_records_the_pane_line(tmp_path):
                              timeout=TIMEOUT_S, check=False)
     assert respawn.returncode == 0, respawn.stderr
     assert pane_ran(record, window_id), "the respawned pane never ran the vendor"
-    second_sid = (record / "session-id-env").read_text()
+    second_sid = (record / "session-id-env").read_text(encoding="utf-8")
     assert second_sid and second_sid != first_sid
     fields = the_record(tmp_path, second_sid)
     message = message_file_in(start_command)

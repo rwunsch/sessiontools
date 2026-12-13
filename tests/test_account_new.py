@@ -458,7 +458,7 @@ def test_the_narrowing_runner_hands_the_narrowed_env_to_its_inner_runner():
 def _bad_registry():
     path = registry_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("{}")
+    path.write_text("{}", encoding="utf-8")
     path.chmod(0o644)
 
 
@@ -561,11 +561,11 @@ def test_a_stale_setup_token_folder_is_scanned_for_a_token_shape_and_removed(ter
     (dirty / "sub").mkdir(parents=True)
     clean.mkdir()
     old = synthetic_token()
-    (dirty / "sub" / "credentials.json").write_text(json.dumps({"accessToken": old}))
-    (clean / "settings.json").write_text("{}")
+    (dirty / "sub" / "credentials.json").write_text(json.dumps({"accessToken": old}), encoding="utf-8")
+    (clean / "settings.json").write_text("{}", encoding="utf-8")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    (elsewhere / "keep").write_text("keep")
+    (elsewhere / "keep").write_text("keep", encoding="utf-8")
     (root / f"{st.CONFIG_PREFIX}link").symlink_to(elsewhere)
     (root / "accounts-other").mkdir()
     code, out, err, *_ = run_fake(term)
@@ -1011,7 +1011,7 @@ def test_a_hung_insert_is_ended_and_its_good_entry_read_back_and_registered(e2e,
     assert code == 0, err
     assert "timed out after 1s" in out and "the entry was written anyway" in out
     assert reg.load(registry_path()).get("nu").fp == reg.fingerprint(token)
-    pid = int(e2e.passage.pidfile.read_text())
+    pid = int(e2e.passage.pidfile.read_text(encoding="utf-8"))
     end = time.monotonic() + 5
     while time.monotonic() < end:
         try:

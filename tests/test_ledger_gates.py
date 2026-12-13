@@ -105,11 +105,11 @@ def test_gate_policy_b_reads_covering_every_line(fx, counter):
 
 def test_gate_partial_read(fx, counter):
     first = ledger.items(fx / "partial-read.jsonl", counter)[0]
-    lines = (fx / "partial-40.txt").read_text().split("\n")
+    lines = (fx / "partial-40.txt").read_text(encoding="utf-8").split("\n")
     shown = next(r for r in records(fx / "partial-read.jsonl")
                  if "toolUseResult" in r)["message"]["content"][0]["content"]
     bare = "\n".join(lines[10:20])
-    (file_tokens, prefixed, unprefixed) = tok(counter, (fx / "partial-40.txt").read_text(),
+    (file_tokens, prefixed, unprefixed) = tok(counter, (fx / "partial-40.txt").read_text(encoding="utf-8"),
                                               shown, bare)
     assert first.file_lines == 40 and first.file_lines_exact is True
     assert (first.read_start_line, first.read_lines) == (11, 10)

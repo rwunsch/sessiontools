@@ -147,7 +147,7 @@ def service_json() -> Path:
 def pin(value: str) -> None:
     folder = settings.host_dir(dm.SETTINGS_TOOL)[0]
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / "session.json").write_text(json.dumps({"model": {"default": value}}))
+    (Path(folder) / "session.json").write_text(json.dumps({"model": {"default": value}}), encoding="utf-8")
 
 
 def nothing_written() -> bool:
@@ -168,7 +168,7 @@ def test_the_fence_execs_no_launchctl_even_one_first_on_path(tmp_path, monkeypat
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     exe = bin_ / "launchctl"
-    exe.write_text(f"#!/bin/sh\necho \"$@\" >> {marker}\n")
+    exe.write_text(f"#!/bin/sh\necho \"$@\" >> {marker}\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
     monkeypatch.setattr(agent, "_macos", lambda: True)
@@ -180,7 +180,7 @@ def test_the_fence_execs_no_launchctl_even_one_first_on_path(tmp_path, monkeypat
 
 
 def test_conftest_sets_the_fence_beside_the_other_two():
-    src = (REPO / "tests/conftest.py").read_text()
+    src = (REPO / "tests/conftest.py").read_text(encoding="utf-8")
     assert f'monkeypatch.setenv("{agent.FENCE_ENV}", "1")' in src
     for other in ("SESSIONTOOLS_PANE_STATE_NO_LAUNCHCTL", "SESSIONTOOLS_SOUND_NO_LAUNCHCTL"):
         assert f'monkeypatch.setenv("{other}", "1")' in src
@@ -189,7 +189,7 @@ def test_conftest_sets_the_fence_beside_the_other_two():
 # --- the label and the plist: one renderer ----------------------------------------------
 
 def test_the_label_is_the_renderers_never_respelled():
-    src = (REPO / "src/sessiontools/default_model_agent.py").read_text()
+    src = (REPO / "src/sessiontools/default_model_agent.py").read_text(encoding="utf-8")
     assert agent.LABEL is dmw.LABEL
     assert f'"{dmw.LABEL}"' not in src
     assert agent.plist_path().name == f"{dmw.LABEL}.plist"
@@ -304,7 +304,7 @@ def test_a_failed_bootstrap_is_exit_4_with_the_file_enabled(fence, capsys):
     rc, out, _ = run(["on"], capsys)
     assert rc == dm.FAILED == 4
     assert "launchd: bootstrap failed (5)" in out
-    assert json.loads(service_json().read_text())["enabled"] is True
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is True
     assert agent.plist_path().exists()
 
 
@@ -326,7 +326,7 @@ def test_on_says_when_the_old_job_will_not_go(fence, capsys, monkeypatch):
 def test_a_failed_plist_write_is_exit_4_and_loads_nothing(fence, capsys):
     launch_agents = agent.plist_path().parent
     launch_agents.parent.mkdir(parents=True, exist_ok=True)
-    launch_agents.write_text("not a folder\n")
+    launch_agents.write_text("not a folder\n", encoding="utf-8")
     rc, out, _ = run(["on"], capsys)
     assert rc == 4
     assert f"plist  could not write {agent.plist_path()}: " in out
@@ -418,29 +418,29 @@ def test_off_dry_run_prints_the_file_and_changes_nothing(fence, capsys):
 def test_on_then_off_leaves_one_file_enabled_true_then_false(fence, capsys):
     assert run(["on"], capsys)[0] == 0
     assert sorted(settings.services_dir().iterdir()) == [service_json()]
-    on = json.loads(service_json().read_text())
+    on = json.loads(service_json().read_text(encoding="utf-8"))
     assert list(on) == SERVICE_KEYS and on["enabled"] is True
-    assert service_json().read_text() == service_file.render(agent.service_record(True))
+    assert service_json().read_text(encoding="utf-8") == service_file.render(agent.service_record(True))
     rc, out, err = run(["off"], capsys)
     assert rc == 0, out + err
     assert f"off    {agent.LABEL} (booted out); plist removed: {agent.plist_path()}" in out
     assert f"service {service_json()} (enabled: false)" in out
     assert agent.LABEL not in fence["loaded"] and not agent.plist_path().exists()
     assert sorted(settings.services_dir().iterdir()) == [service_json()]     # kept
-    assert json.loads(service_json().read_text()) == {**on, "enabled": False}
+    assert json.loads(service_json().read_text(encoding="utf-8")) == {**on, "enabled": False}
 
 
 def test_off_when_not_loaded_runs_no_bootout_and_writes_the_file(fence, capsys):
     rc, out, _ = run(["off"], capsys)
     assert rc == 0 and "was not loaded" in out
     assert "bootout" not in verbs(fence["calls"])
-    assert json.loads(service_json().read_text())["enabled"] is False
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is False
 
 
 def test_off_removes_a_hand_installed_plist(fence, capsys):
     path = agent.plist_path()
     path.parent.mkdir(parents=True)
-    path.write_text(dmw.launchd()[0])
+    path.write_text(dmw.launchd()[0], encoding="utf-8")
     fence["loaded"].add(agent.LABEL)
     assert run(["off"], capsys)[0] == 0
     assert not path.exists() and agent.LABEL not in fence["loaded"]
@@ -451,7 +451,7 @@ def test_off_removes_a_hand_installed_plist(fence, capsys):
 def unwritable_services():
     """A file where the services folder goes: every write fails, for real."""
     settings.services_dir().parent.mkdir(parents=True, exist_ok=True)
-    settings.services_dir().write_text("not a folder\n")
+    settings.services_dir().write_text("not a folder\n", encoding="utf-8")
 
 
 def test_a_failed_service_write_on_still_loads_the_job_and_exits_4(fence, capsys):
@@ -516,7 +516,7 @@ def test_status_names_an_absent_and_a_bad_service_file(fence, capsys):
     _, out, _ = run(["status"], capsys)
     assert f"service {service_json()} (absent)" in out
     service_json().parent.mkdir(parents=True)
-    service_json().write_text("{not json")
+    service_json().write_text("{not json", encoding="utf-8")
     _, out, _ = run(["status"], capsys)
     assert f"service {service_json()} (not JSON)" in out
     _, out, _ = run(["status", "--json"], capsys)
@@ -575,7 +575,7 @@ def test_the_cli_tables_name_agent():
 
 
 def test_the_page_names_the_file_and_quotes_the_failure_line():
-    page = (REPO / "docs" / "default-model.md").read_text()
+    page = (REPO / "docs" / "default-model.md").read_text(encoding="utf-8")
     flat = " ".join(page.split())
     assert "~/.sessionkit/tools/services/default-model.json" in page
     assert service_file.COULD_NOT_WRITE.format(path="PATH", reason="REASON") in page
@@ -592,7 +592,7 @@ def test_nothing_turns_the_agent_on_but_the_verb():
     for p in (REPO / "src").rglob("*.py"):
         if p.name in ("default_model_agent.py",):
             continue
-        text = p.read_text()
+        text = p.read_text(encoding="utf-8")
         if "default_model_agent" in text and ("cmd_on" in text or ".main(" in text):
             hits.append(p.name)
     assert hits == ["default_model_cli.py"]

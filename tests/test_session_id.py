@@ -124,7 +124,7 @@ def _sidecar(directory: Path, pid: int, sid: str, status: str = "busy") -> Path:
             "updatedAt": NOW_MS, "cwd": "/Users/x/proj", "name": "worker",
             "agent": "worker"}
     path = directory / f"{pid}.json"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
 

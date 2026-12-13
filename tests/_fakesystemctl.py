@@ -91,4 +91,4 @@ class FakeSystemctl:
 
     def calls(self) -> list[list[str]]:
         log = self.dir / "calls.log"
-        return [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+        return [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []

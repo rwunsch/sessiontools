@@ -83,7 +83,7 @@ class Host:
             launch.mkdir(parents=True)
             text = render_command(["claude", "--session-id", sid], "session start", "/w",
                                   launch_command=line or "", launch_dir=str(directory))
-            (launch / "command").write_text(text)
+            (launch / "command").write_text(text, encoding="utf-8")
         s = cc.Session(id=sid, harness=cc.HARNESS, busy=False, raw_status="idle",
                        updated_at=T0, pid=pid, proc_start=START, cwd=str(directory),
                        name=name, agent=name)
@@ -335,7 +335,7 @@ def test_a_recorded_resume_refuses(host, capsys, token):
 def test_a_record_with_no_launch_dir_refuses(host, capsys):
     host.seat(SID, own=True)
     command = settings.session_dir(SID, host.env) / "launch" / "command"
-    command.write_text("vendor: claude\nstart: s\ncwd: /w\nlaunch_command: session start reviewer\n")
+    command.write_text("vendor: claude\nstart: s\ncwd: /w\nlaunch_command: session start reviewer\n", encoding="utf-8")
     assert "no launch_dir recorded" in refused(host, capsys)
 
 
@@ -359,7 +359,7 @@ def test_a_first_message_file_that_is_gone_refuses(host, capsys, tmp_path):
 
 def test_a_first_message_file_that_is_0644_refuses(host, capsys, tmp_path):
     loose = tmp_path / "loose.md"
-    loose.write_text("hello")
+    loose.write_text("hello", encoding="utf-8")
     loose.chmod(0o644)
     host.seat(SID, own=True, line=f"session start --first-message-file={loose} reviewer")
     assert "it must be 0600" in refused(host, capsys)
@@ -367,7 +367,7 @@ def test_a_first_message_file_that_is_0644_refuses(host, capsys, tmp_path):
 
 def test_a_first_message_file_that_is_0600_plans_and_is_named(host, capsys, tmp_path):
     ok = tmp_path / "ok.md"
-    ok.write_text("hello")
+    ok.write_text("hello", encoding="utf-8")
     ok.chmod(0o600)
     host.seat(SID, own=True, line=f"session start --first-message-file {ok} reviewer")
     assert host.run() == 0
@@ -428,11 +428,11 @@ def test_the_plan_for_bare_words_shows_the_file_and_never_the_words_in_tmux(host
 def test_the_plan_touches_nothing(host, capsys):
     host.seat(SID, own=True, line="session start reviewer review the auth")
     command = settings.session_dir(SID, host.env) / "launch" / "command"
-    before = command.read_text()
+    before = command.read_text(encoding="utf-8")
     assert host.run() == 0
     assert not os.path.exists(_pane.launches_root(host.env)), "no message file is written"
     assert not respawn.log_path(host.env).exists(), "no log line is written"
-    assert command.read_text() == before
+    assert command.read_text(encoding="utf-8") == before
 
 
 # ---------- §7 the model: one drift line (ruling 2) --------------------------------------------
@@ -465,7 +465,7 @@ def test_no_typed_model_says_the_launch_resolves_it(host, capsys):
 
 def log_text(host: Host) -> str:
     path = respawn.log_path(host.env)
-    return path.read_text() if path.exists() else ""
+    return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
 def launches(host: Host) -> list[Path]:
@@ -518,7 +518,7 @@ def test_go_writes_the_new_message_file_before_the_exec_and_logs_no_word(host):
     host.on_exec = lambda: files.extend(launches(host))
     assert host.run("--go") == 0
     [path] = files
-    assert path.read_text() == "check the auth"
+    assert path.read_text(encoding="utf-8") == "check the auth"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     argv = host.execs[0][1]
     assert argv[-1] == (f"session start --first-message-file {path} "
@@ -559,7 +559,7 @@ def test_a_message_file_that_cannot_be_written_logs_no_line(host, capsys):
     host.seat(SID, own=True, line="session start reviewer review the auth")
     root = Path(_pane.launches_root(host.env))
     root.parent.mkdir(parents=True, exist_ok=True)
-    root.write_text("a file where the launches dir goes")
+    root.write_text("a file where the launches dir goes", encoding="utf-8")
     err = refused(host, capsys, "--go")
     assert "first-message file" in err and "the pane is untouched" in err
     assert log_text(host) == "", "a line is never logged for an act that did not happen"
@@ -705,8 +705,8 @@ def test_a_fresh_home_logs_under_the_tools_log_dir_and_never_makes_dot_session(
     assert host.run("--go") == 0
     log = kit / "log" / "respawn.log"
     assert log.is_file() and stat.S_IMODE(log.stat().st_mode) == 0o600
-    assert log.read_text().rstrip("\n").split("\t")[1] == row.short
+    assert log.read_text(encoding="utf-8").rstrip("\n").split("\t")[1] == row.short
     [message] = sorted((kit / "state" / "launches").glob("*/*"))
-    assert message.read_text() == "review the auth"
+    assert message.read_text(encoding="utf-8") == "review the auth"
     assert not (home / ".session").exists()
     assert list(decoy.iterdir()) == [], sorted(str(p) for p in decoy.rglob("*"))

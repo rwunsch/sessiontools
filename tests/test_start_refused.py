@@ -100,7 +100,7 @@ def test_a_failing_required_entry_refuses_a_live_launch_end_to_end(tmp_path):
     [path] = refused_files(tmp_path / "agents" / "sessions")
     assert f"record:  {path}" in err
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     assert text.startswith("refused: required context generator failed\n")
     assert "door: system-prompt\n" in text and "entry: 1 of 1\n" in text
     assert "out-line" in text and "err-line" in text and "exited 1" in text
@@ -125,7 +125,7 @@ def test_a_failing_required_entry_refuses_in_process_and_never_execs(
         err.index("REFUSED")
     assert "  list:    system-prompt, entry 2 of 3 (nothing after it ran)" in err
     [path] = refused_files(sessions)
-    assert "context generator failed (exit 3)" in Path(path).read_text()
+    assert "context generator failed (exit 3)" in Path(path).read_text(encoding="utf-8")
 
 
 def test_a_timed_out_required_entry_refuses_with_its_partial_output(
@@ -139,7 +139,7 @@ def test_a_timed_out_required_entry_refuses_with_its_partial_output(
     assert "output:  (12 bytes; partial: timed out)" in err
     assert "    partial-out" in err
     [path] = refused_files(sessions)
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     assert "partial-out" in text and "timed out after 1s" in text
 
 
@@ -153,7 +153,7 @@ def test_a_failing_required_initial_entry_refuses_through_main(tmp_path, monkeyp
     err = capsys.readouterr().err
     assert "  list:    initial, entry 1 of 1" in err
     [path] = refused_files(sessions)
-    assert "door: initial\n" in Path(path).read_text()
+    assert "door: initial\n" in Path(path).read_text(encoding="utf-8")
 
 
 def test_a_record_that_cannot_be_written_never_costs_the_verdict(
@@ -219,7 +219,7 @@ def test_an_unmarked_failure_still_launches_with_todays_marker(tmp_path):
     [prompt] = glob.glob(str(tmp_path / "agents" / "sessions" / "*" / "launch"
                              / "session-start-system-prompt-*.md"))
     assert (f"CONTEXT GENERATOR FAILED: `{FAILING}` exited 1 -- err-line."
-            in Path(prompt).read_text())
+            in Path(prompt).read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("entry", [plain(HANGING), required(HANGING, "false")])
@@ -272,10 +272,10 @@ def test_write_refusal_writes_one_private_ignored_file(tmp_path):
     session.mkdir()
     path = record.write_refusal(str(session), "why\n")
     assert path == str(session / "launch" / record.REFUSED_FILE)
-    assert Path(path).read_text() == "why\n"
+    assert Path(path).read_text(encoding="utf-8") == "why\n"
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(session / "launch").st_mode) == 0o700
-    assert (session / "launch" / ".gitignore").read_text().strip() == "*"
+    assert (session / "launch" / ".gitignore").read_text(encoding="utf-8").strip() == "*"
 
 
 def test_write_refusal_leaves_an_existing_refusal_as_it_is(tmp_path, capsys):
@@ -283,7 +283,7 @@ def test_write_refusal_leaves_an_existing_refusal_as_it_is(tmp_path, capsys):
     session.mkdir()
     assert record.write_refusal(str(session), "first\n")
     assert record.write_refusal(str(session), "second\n") is None
-    assert (session / "launch" / record.REFUSED_FILE).read_text() == "first\n"
+    assert (session / "launch" / record.REFUSED_FILE).read_text(encoding="utf-8") == "first\n"
     assert "left as it is" in capsys.readouterr().err
 
 

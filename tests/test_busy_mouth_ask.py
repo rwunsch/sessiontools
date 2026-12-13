@@ -35,7 +35,7 @@ def _heard(root: Path) -> Path:
     """Give ROOT a heard log, voice's POPULATED (a real `heard.lock`)."""
     d = root / "logs" / "conversations"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "heard.lock").write_text("")
+    (d / "heard.lock").write_text("", encoding="utf-8")
     return root
 
 
@@ -59,7 +59,7 @@ class Voice:
         tmp = self.bin / ".ears.tmp"
         tmp.write_text("#!/bin/sh\n"
                        f"printf 'x' >> '{self.count}'\n"
-                       f"printf '%s\\n' \"$*\" >> '{self.argv}'\n" + body)
+                       f"printf '%s\\n' \"$*\" >> '{self.argv}'\n" + body, encoding="utf-8")
         tmp.chmod(0o755)
         os.replace(tmp, self.exe)
 
@@ -72,17 +72,17 @@ class Voice:
     @property
     def runs(self) -> int:
         try:
-            return len(self.count.read_text())
+            return len(self.count.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return 0
 
     def asked_with(self) -> list[str]:
-        return self.argv.read_text().splitlines() if self.argv.exists() else []
+        return self.argv.read_text(encoding="utf-8").splitlines() if self.argv.exists() else []
 
     def debug(self) -> str:
         log = busy.log_path(self.env)
         assert log == self.home / ".sessionkit" / "tools" / "log" / "busy.log"
-        return log.read_text() if log.exists() else ""
+        return log.read_text(encoding="utf-8") if log.exists() else ""
 
 
 @pytest.fixture
@@ -165,7 +165,7 @@ def test_the_cache_is_tools_own_and_records_the_version(voice):
     cache = busy.voice_cache_path(voice.env)
     assert cache == settings.state_root(voice.env) / busy.VOICE_CACHE
     assert cache.is_relative_to(voice.home / ".sessionkit" / "tools")
-    held = json.loads(cache.read_text())
+    held = json.loads(cache.read_text(encoding="utf-8"))
     assert held["answer"] == {"version": "0.3.3",
                               "root": {"path": str(voice.new), "source": "fresh-new"}}
     assert cache.stat().st_mode & 0o777 == 0o600
@@ -181,7 +181,7 @@ def test_a_new_version_asks_again(voice):
     voice.answer(moved, "override", version="0.3.4")       # an upgrade replaces ears
     assert busy.mouth_dir(voice.env) == moved / "mouth"
     assert voice.runs == 2
-    assert json.loads(busy.voice_cache_path(voice.env).read_text())["answer"]["version"] == "0.3.4"
+    assert json.loads(busy.voice_cache_path(voice.env).read_text(encoding="utf-8"))["answer"]["version"] == "0.3.4"
     assert busy.mouth_dir(voice.env) == moved / "mouth"
     assert voice.runs == 2
 
@@ -205,13 +205,13 @@ def test_a_corrupt_cache_is_a_miss_never_a_crash(voice, junk):
     voice.answer(voice.new)
     busy.mouth_dir(voice.env)
     cache = busy.voice_cache_path(voice.env)
-    held = json.loads(cache.read_text())
-    cache.write_text(junk) if junk != "\xff" else cache.write_bytes(b"\xff\xfe")
+    held = json.loads(cache.read_text(encoding="utf-8"))
+    cache.write_text(junk, encoding="utf-8") if junk != "\xff" else cache.write_bytes(b"\xff\xfe")
     assert busy.mouth_dir(voice.env) == voice.new / "mouth"
     assert voice.runs == 2
     # a cached answer of a shape tools does not know is a miss too
     cache.write_text(json.dumps({**held, "answer": {**held["answer"],
-                                                    "root": {"path": "rel", "source": "new"}}}))
+                                                    "root": {"path": "rel", "source": "new"}}}), encoding="utf-8")
     assert busy.mouth_dir(voice.env) == voice.new / "mouth"
     assert voice.runs == 3
 
@@ -220,7 +220,7 @@ def test_an_unwritable_cache_still_answers(voice):
     voice.answer(voice.new)
     state = settings.state_root(voice.env)
     state.parent.mkdir(parents=True)
-    state.write_text("a file where the state folder goes")
+    state.write_text("a file where the state folder goes", encoding="utf-8")
     assert busy.mouth_dir(voice.env) == voice.new / "mouth"
     assert busy.mouth_dir(voice.env) == voice.new / "mouth"
     assert voice.runs == 2          # no cache: asked each time, and never raised
@@ -321,14 +321,14 @@ def test_the_stdlib_twin_is_asked_when_ears_is_not_on_path(voice, tmp_path, monk
     state-dir --json`, with this interpreter."""
     pkg = tmp_path / "site" / "ears"
     pkg.mkdir(parents=True)
-    (pkg / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
     doc = {"version": "0.3.3", "root": {"path": str(voice.new), "source": "fresh-new"},
            "items": {}}
     (pkg / "home.py").write_text(
         "import json, sys\n"
         f"open({str(voice.count)!r}, 'a').write('x')\n"
         "assert sys.argv[1:] == ['state-dir', '--json'], sys.argv\n"
-        f"print(json.dumps({doc!r}))\n")
+        f"print(json.dumps({doc!r}))\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path / "site"))
     monkeypatch.setattr(busy, "_ears_twin", TWIN)
     voice.bin.rmdir()
@@ -374,4 +374,4 @@ def test_the_engines_record_carries_the_asked_mouth(voice):
     wav.write_bytes(b"")
     sound = busy.Sound(file=wav, delay=1.0, auto_arm=True)
     rec = busy.write_record(voice.home / "slot", sound, 4242, time.time(), voice.env)
-    assert json.loads(rec.read_text())["mouth"] == str(voice.new / "mouth")
+    assert json.loads(rec.read_text(encoding="utf-8"))["mouth"] == str(voice.new / "mouth")

@@ -193,8 +193,8 @@ def make_rung(rung: str, home: Path) -> dict:
         root = home / ".session/agents"
         env = env_for(home)
     (root / "dee").mkdir(parents=True)
-    (root / "dee/dee.md").write_text("---\n---\n")
-    (root / "flo.md").write_text("---\n---\n")
+    (root / "dee/dee.md").write_text("---\n---\n", encoding="utf-8")
+    (root / "flo.md").write_text("---\n---\n", encoding="utf-8")
     return env
 
 
@@ -226,14 +226,14 @@ def test_config_finds_the_old_flat_folder_and_config_wins_over_it(capsys, tmp_pa
     env = env_for(tmp_path)
     old = tmp_path / ".session/agents"
     (old / "bob").mkdir(parents=True)
-    (old / "bob/bob.md").write_text("---\n---\n")
+    (old / "bob/bob.md").write_text("---\n---\n", encoding="utf-8")
     (old / "bob/avatar.jpg").write_bytes(b"jpg")
-    (old / "carol.md").write_text("---\n---\n")
+    (old / "carol.md").write_text("---\n---\n", encoding="utf-8")
     assert run(capsys, "agent", "bob", "--config", env=env) == (0, f"{old / 'bob'}\n", "")
     assert run(capsys, "agent", "carol", "--config", env=env) == (0, "", "")
     config = tmp_path / ".session/agent/config"
     (config / "bob").mkdir(parents=True)
-    (config / "bob/bob.md").write_text("---\n---\n")
+    (config / "bob/bob.md").write_text("---\n---\n", encoding="utf-8")
     assert run(capsys, "agent", "bob", "--config", env=env) == (0, f"{config / 'bob'}\n", "")
 
 
@@ -245,11 +245,11 @@ def test_config_on_the_m5_layout(capsys, tmp_path):
     env = env_for(tmp_path)
     old = tmp_path / ".session/agents"
     (old / "olga").mkdir(parents=True)                   # old-only, before the move
-    (old / "olga/olga.md").write_text("---\n---\n")
+    (old / "olga/olga.md").write_text("---\n---\n", encoding="utf-8")
     assert run(capsys, "agent", "olga", "--config", env=env) == (0, f"{old / 'olga'}\n", "")
     config = tmp_path / ".session/agent/config"
     (config / "mia").mkdir(parents=True)
-    (config / "mia/mia.md").write_text("---\n---\n")
+    (config / "mia/mia.md").write_text("---\n---\n", encoding="utf-8")
     (config / "mia/avatar.jpg").write_bytes(b"jpg")
     (old / "mia").symlink_to("../agent/config/mia")
     assert (old / "mia/avatar.jpg").is_file()            # the link is live
@@ -480,7 +480,7 @@ def test_agents_folder_sources_on_a_bare_and_a_new_home(capsys, tmp_path):
                       "source": "fresh-new", "rung": "config"}
     config = new / ".sessionkit/tools/state/agent/config"
     (config / "dee").mkdir(parents=True)
-    (config / "dee/dee.md").write_text("---\n---\n")
+    (config / "dee/dee.md").write_text("---\n---\n", encoding="utf-8")
     data = json_of(capsys, "agent", "dee", "--json", env=env_for(new))
     assert data["root"] == {"path": str(new / ".sessionkit/tools/state/agent"), "source": "new"}
     assert data["items"]["agents"] == {"path": str(config), "source": "new", "rung": "config"}
@@ -518,7 +518,7 @@ def test_fresh_host_after_the_kit_writes_claude_md(capsys, tmp_path):
     assert {e["source"] for e in before.values()} == {"fresh-new"}
     folder = Path(json_of(capsys, "agent", "--config", "--json", env=env)["path"])
     folder.mkdir(parents=True)
-    (folder / "claude.md").write_text("---\n---\n")
+    (folder / "claude.md").write_text("---\n---\n", encoding="utf-8")
     after = json_of(capsys, "--json", env=env)
     assert {k: v["path"] for k, v in after.items()} == {k: v["path"] for k, v in before.items()}
     assert not settings.old_root_real(env)
@@ -776,7 +776,7 @@ def _slug(heading: str) -> str:
 
 
 def test_the_page_documents_each_agent_surface_with_its_exit():
-    text = DOC.read_text()
+    text = DOC.read_text(encoding="utf-8")
     rows = [line for line in text.splitlines() if line.startswith("| `session path agent")]
     assert [r.split(" | ")[0][2:] for r in rows] == list(AGENT_SURFACES)
     for row in rows:
@@ -789,13 +789,13 @@ def test_the_page_documents_each_agent_surface_with_its_exit():
 
 def test_the_agent_anchors_resolve():
     """session.md and configuration.md link the page's agent section."""
-    headings = {_slug(line.lstrip("#").strip()) for line in DOC.read_text().splitlines()
+    headings = {_slug(line.lstrip("#").strip()) for line in DOC.read_text(encoding="utf-8").splitlines()
                 if line.startswith("#")}
     anchors = {"an-agents-home-and-folder-session-path-agent",
                "the-agent-contract-agent-name---json"}
     assert anchors <= headings
     for doc in ("session.md", "configuration.md"):
-        text = (ROOT / "docs" / doc).read_text()
+        text = (ROOT / "docs" / doc).read_text(encoding="utf-8")
         assert "tools-state-paths.md#an-agents-home-and-folder-session-path-agent" in text
         assert "session path agent" in text or "agent NAME" in text
 
@@ -805,7 +805,7 @@ def test_the_changelog_names_it():
     section, released or not. A release stamp, a later [Unreleased] entry
     or a second release moves the entries down the file but never drops
     them, so none of those turns this red."""
-    text = (ROOT / "CHANGELOG.md").read_text()
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "`session path agent NAME`" in text
     assert "paths.agent_report" in text
 

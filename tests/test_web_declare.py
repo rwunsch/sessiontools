@@ -35,7 +35,7 @@ def run(argv, capsys):
 def test_declare_writes_every_key_of_the_web_row(capsys):
     rc, out, err = run(["declare"], capsys)
     assert rc == 0, out + err
-    data = json.loads(web_json().read_text())
+    data = json.loads(web_json().read_text(encoding="utf-8"))
     assert data == {
         "service": 1,
         "name": "web",
@@ -54,7 +54,7 @@ def test_declare_writes_every_key_of_the_web_row(capsys):
 
 def test_web_json_has_no_label_no_uninstall_and_is_never_enabled(capsys):
     assert run(["declare"], capsys)[0] == 0
-    data = json.loads(web_json().read_text())
+    data = json.loads(web_json().read_text(encoding="utf-8"))
     assert "label" not in data and "uninstall" not in data
     assert data["enabled"] is False
 
@@ -78,9 +78,9 @@ def test_a_rerun_gives_the_same_bytes(capsys):
 
 def test_a_hand_edited_file_is_rewritten_whole(capsys):
     settings.services_dir().mkdir(parents=True)
-    web_json().write_text('{"service": 1, "name": "web", "enabled": true, "extra": 1}\n')
+    web_json().write_text('{"service": 1, "name": "web", "enabled": true, "extra": 1}\n', encoding="utf-8")
     assert run(["declare"], capsys)[0] == 0
-    assert web_json().read_text() == service_file.render(web_cli.service_record())
+    assert web_json().read_text(encoding="utf-8") == service_file.render(web_cli.service_record())
 
 
 # --- web/ is never touched ------------------------------------------------------------
@@ -95,7 +95,7 @@ def test_declare_never_creates_web_dir(capsys):
 def test_declare_leaves_an_existing_web_dir_alone(capsys):
     web = settings.web_dir()
     web.mkdir(parents=True, mode=0o700)
-    (web / "sessions.json").write_text("{}\n")
+    (web / "sessions.json").write_text("{}\n", encoding="utf-8")
     os.chmod(web / "sessions.json", 0o600)
     before = {p.name: (p.read_bytes(), p.stat().st_mode, p.stat().st_mtime_ns)
               for p in web.iterdir()}
@@ -133,21 +133,21 @@ def test_dry_run_prints_the_bytes_a_real_write_puts_on_disk(capsys):
     _, out, _ = run(["declare", "--dry-run"], capsys)
     shown = "\n".join(out.splitlines()[1:-1]) + "\n"
     assert run(["declare"], capsys)[0] == 0
-    assert web_json().read_text() == shown
+    assert web_json().read_text(encoding="utf-8") == shown
 
 
 def test_dry_run_leaves_an_existing_file_alone(capsys):
     settings.services_dir().mkdir(parents=True)
-    web_json().write_text("old\n")
+    web_json().write_text("old\n", encoding="utf-8")
     assert run(["declare", "--dry-run"], capsys)[0] == 0
-    assert web_json().read_text() == "old\n"
+    assert web_json().read_text(encoding="utf-8") == "old\n"
 
 
 # --- a failed write -------------------------------------------------------------------
 
 def test_a_failed_write_prints_the_could_not_write_line_and_exits_1(capsys):
     settings.services_dir().parent.mkdir(parents=True, exist_ok=True)
-    settings.services_dir().write_text("not a folder\n")       # every write fails, for real
+    settings.services_dir().write_text("not a folder\n", encoding="utf-8")       # every write fails, for real
     rc, out, err = run(["declare"], capsys)
     assert rc == 1, out + err
     line = out.strip()
@@ -198,6 +198,6 @@ def test_the_session_verbs_line_usage_and_page_name_declare():
     assert "declare" in dict(cli.VERBS)["web"]
     assert "session web declare [--dry-run]" in cli.__doc__
     assert "declare" in cli._web.__doc__
-    page = (REPO / "docs" / "session.md").read_text()
+    page = (REPO / "docs" / "session.md").read_text(encoding="utf-8")
     assert "session web declare" in page
     assert "~/.sessionkit/tools/services/web.json" in page

@@ -174,6 +174,6 @@ def test_a_live_launch_reads_the_users_file_and_never_writes_it(tmp_path):
     result, record, _work = launch_e2e(tmp_path, "scout", extra_env={"HOME": str(home)})
     assert result.returncode == 0, result.stderr
     argv = recorded_argv(record)
-    assert json.loads(Path(argv[argv.index("--settings") + 1]).read_text()) == DEFAULT
+    assert json.loads(Path(argv[argv.index("--settings") + 1]).read_text(encoding="utf-8")) == DEFAULT
     assert user.read_bytes() == before
     assert sorted(p.name for p in (home / ".claude").iterdir()) == ["settings.json"]

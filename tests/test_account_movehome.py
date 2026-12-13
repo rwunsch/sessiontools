@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo
 
 import sessiontools.account
 from sessiontools.account import keychain as kc
@@ -54,7 +55,7 @@ def new(home: Path) -> Path:
 
 def write(path: Path, data: str, file_mode: int = 0o600) -> Path:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.write_text(data)
+    path.write_text(data, encoding="utf-8")
     path.chmod(file_mode)
     return path
 
@@ -175,7 +176,7 @@ def test_an_existing_kit_home_keeps_its_mode_and_its_other_folders(home):
     (home / ".sessionkit").chmod(0o755)
     assert move(home, apply=True)[0] == 0
     assert mode(home / ".sessionkit") == 0o755
-    assert mail.read_text() == "{}\n" and mode(mail) == 0o644          # mail untouched
+    assert mail.read_text(encoding="utf-8") == "{}\n" and mode(mail) == 0o644          # mail untouched
 
 
 def test_an_odd_mode_is_a_warning_and_is_moved_as_it_is(home):
@@ -200,7 +201,7 @@ def test_both_folders_existing_is_refused_exit_3_and_nothing_is_written(home, wh
     elif what == "empty":
         target.mkdir()
     elif what == "file":
-        target.write_text("x")
+        target.write_text("x", encoding="utf-8")
     else:
         target.symlink_to(home / "nowhere")
     old_before, new_before = tree(old(home)), os.lstat(target)
@@ -232,7 +233,7 @@ def test_an_old_folder_that_is_a_symlink_is_refused_exit_3(home):
 
 def test_a_fifo_inside_is_refused_exit_3(home):
     populate(home)
-    os.mkfifo(old(home) / "pipe")
+    mkfifo(old(home) / "pipe")
     code, _, err = move(home, apply=True)
     assert code == 3 and "not a file or a folder" in err
     assert not (home / ".sessionkit").exists()
@@ -257,7 +258,7 @@ def test_a_failed_verify_renames_back_exit_4_naming_only_the_path(home):
     def rename_and_corrupt(src, dst):
         os.rename(src, dst)
         if Path(dst) == new(home):
-            (Path(dst) / "host-ledger.jsonl").write_text('{"to":"other"}\n')
+            (Path(dst) / "host-ledger.jsonl").write_text('{"to":"other"}\n', encoding="utf-8")
 
     code, out, err = move(home, apply=True, rename=rename_and_corrupt)
     assert code == 4

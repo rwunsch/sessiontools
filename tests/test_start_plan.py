@@ -467,7 +467,7 @@ def test_the_shred_trap_is_armed_before_anything_can_exit():
 def _agent_config(home, name, front):
     cfg = home / ".session" / "agent" / "config"
     cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / f"{name}.md").write_text(f"---\n{front}\n---\n# {name}\n")
+    (cfg / f"{name}.md").write_text(f"---\n{front}\n---\n# {name}\n", encoding="utf-8")
 
 
 def test_home_true_in_the_agent_layer_exports_session_home_and_makes_it(tmp_path):
@@ -495,7 +495,7 @@ def test_a_home_dir_in_the_seat_layer_wins_and_is_expanded(tmp_path):
     _agent_config(home, "scout", "settings:\n  session:\n    home: true")
     seat = home / ".session" / "seats" / "scout+test" / "settings"
     seat.mkdir(parents=True)
-    (seat / "session.json").write_text('{"home_dir": "~/scout-home"}')
+    (seat / "session.json").write_text('{"home_dir": "~/scout-home"}', encoding="utf-8")
     plan = plan_for(tmp_path, "", extra_env={"HOME": str(home)}, flags=["--seat", "scout+test"])
     assert plan.home.layer == "dir"
     assert f"export SESSION_HOME={home / 'scout-home'}" in plan.script
@@ -505,7 +505,7 @@ def test_a_refused_settings_file_refuses_the_launch_and_names_it(tmp_path):
     home = tmp_path / "home"
     seat = home / ".session" / "seats" / "scout+bad" / "settings"
     seat.mkdir(parents=True)
-    (seat / "session.json").write_text("{not json")
+    (seat / "session.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(LaunchError) as excinfo:
         plan_for(tmp_path, "", extra_env={"HOME": str(home)}, flags=["--seat", "scout+bad"])
     assert "session.json" in str(excinfo.value)
@@ -588,7 +588,7 @@ def test_the_birth_records_the_real_file_not_a_link(tmp_path):
     from sessiontools.start.identity import birth_settings
     real = tmp_path / "agent" / "config" / "scout.md"
     real.parent.mkdir(parents=True)
-    real.write_text("You are.\n")
+    real.write_text("You are.\n", encoding="utf-8")
     link = tmp_path / "agents" / "scout.md"
     link.parent.mkdir()
     link.symlink_to(real)

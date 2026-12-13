@@ -143,7 +143,7 @@ def find_task(cwd: str | None) -> tuple[Task | None, str | None]:
             mode = stat_mode(readme)
             if mode is None or not stat.S_ISREG(mode):
                 continue
-            text = readme.read_text(errors="replace")
+            text = readme.read_text(errors="replace", encoding="utf-8")
         except OSError as e:
             return None, f"task README unreadable ({readme}: {type(e).__name__})"
         if not text.startswith("---"):
@@ -757,7 +757,7 @@ def log_act(a: Act, now: float | None = None, env: Mapping[str, str] | None = No
     try:
         d = settings.log_dir(settings.PACKAGES["session"], env)
         d.mkdir(parents=True, exist_ok=True)
-        with open(d / "reap.log", "a") as f:
+        with open(d / "reap.log", "a", encoding="utf-8") as f:
             f.write("\t".join(fields) + "\n")
     except OSError as e:
         print(f"session reap: reap.log not written ({type(e).__name__})", file=sys.stderr)

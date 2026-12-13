@@ -64,7 +64,7 @@ def _count_tmux(monkeypatch):
 def test_sockets_skips_dead_files_and_keeps_live_ones_default_first():
     base = _socket_dir()
     _plant_dead(base, 5)
-    with open(os.path.join(base, "not-a-socket"), "w"):
+    with open(os.path.join(base, "not-a-socket"), "w", encoding="utf-8"):
         pass
     held = [_listening(os.path.join(base, n)) for n in ("zeta", "default", "alpha")]
     try:

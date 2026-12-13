@@ -40,6 +40,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "sessiontools" / "sound" / "engine.swift"
@@ -130,7 +131,7 @@ def record(world, sid: str = SID, *, pid: int | None = None, delay: float = 2.0,
     if body is None:
         body = {"v": 1, "file": str(file or world["sound"]), "delay": delay, "pid": pid,
                 "mouth": str(world["mouth"])}
-    path.write_text(body if isinstance(body, str) else json.dumps(body))
+    path.write_text(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
     if mtime is not None:
         os.utime(path, (mtime, mtime))
     return path
@@ -145,7 +146,7 @@ def script(engine, world, steps, *, until=None, length=1.0) -> list[dict]:
     doc = {"steps": steps}
     if until is not None:
         doc["until"] = until
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"]),
                         "--null-length", str(length)],
                        capture_output=True, text=True, check=False, timeout=60)
@@ -378,8 +379,8 @@ def test_a_record_named_for_another_pid_is_refused(engine, world):
 
 def test_temp_files_beside_the_record_are_ignored(engine, world):
     record(world, delay=0)
-    (world["root"] / SID / "sounds" / "busy" / f"engine.{os.getpid()}.tmp").write_text("{}")
-    (world["root"] / SID / "sounds" / "busy" / "off").write_text("")
+    (world["root"] / SID / "sounds" / "busy" / f"engine.{os.getpid()}.tmp").write_text("{}", encoding="utf-8")
+    (world["root"] / SID / "sounds" / "busy" / "off").write_text("", encoding="utf-8")
     log = script(engine, world, [arm(0)], until=2)
     assert len(evs(log, "played")) == 1
 
@@ -465,7 +466,7 @@ def test_a_ping_through_the_parser_is_answered(engine, world):
 
 def test_a_bad_script_exits_2_naming_it(engine, world):
     path = world["tmp"] / "bad.json"
-    path.write_text(json.dumps({"steps": [{"t": 0, "frobnicate": 1}]}))
+    path.write_text(json.dumps({"steps": [{"t": 0, "frobnicate": 1}]}), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"])],
                        capture_output=True, text=True, check=False, timeout=30)
     assert r.returncode == 2 and "unknown step" in r.stderr
@@ -628,8 +629,8 @@ def test_live_the_real_mouth_files_hold_the_sound(live, world):
     """The guard reads <mouth>/playing.json plus a live player.pid, as busy does."""
     record(world, delay=0)
     mouth = world["mouth"]
-    (mouth / "playing.json").write_text("{}")
-    (mouth / "player.pid").write_text(f"{os.getpid()}\n")
+    (mouth / "playing.json").write_text("{}", encoding="utf-8")
+    (mouth / "player.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
     lv = live()
     lv.send(event("arm"))
     assert lv.wait_for("armed")
@@ -642,8 +643,8 @@ def test_live_the_real_mouth_files_hold_the_sound(live, world):
 def test_live_a_dead_mouth_pid_does_not_hold_the_sound(live, world):
     """playing.json left behind by a SIGKILLed player: not speaking."""
     record(world, delay=0)
-    (world["mouth"] / "playing.json").write_text("{}")
-    (world["mouth"] / "player.pid").write_text(str(dead_pid()))
+    (world["mouth"] / "playing.json").write_text("{}", encoding="utf-8")
+    (world["mouth"] / "player.pid").write_text(str(dead_pid()), encoding="utf-8")
     lv = live()
     lv.send(event("arm"))
     assert lv.wait_for("played")
@@ -676,13 +677,13 @@ def test_live_sigterm_exits_0(engine, world):
 
 def test_the_engine_imports_only_system_frameworks():
     """The system toolchain and nothing else (design.md decision 3)."""
-    imports = [x.split()[1] for x in SRC.read_text().splitlines() if x.startswith("import ")]
+    imports = [x.split()[1] for x in SRC.read_text(encoding="utf-8").splitlines() if x.startswith("import ")]
     assert imports == ["AVFoundation", "CoreAudio", "Foundation", "Synchronization"]
 
 
 def test_the_engine_never_touches_the_microphone():
     """`inputNode` would ask for the microphone (design.md decision 6)."""
-    code = [x.split("//")[0] for x in SRC.read_text().splitlines()]
+    code = [x.split("//")[0] for x in SRC.read_text(encoding="utf-8").splitlines()]
     assert not [x for x in code if "inputNode" in x or "AVCaptureDevice" in x]
 
 
@@ -695,7 +696,7 @@ RT_FORBIDDEN = ["append(", "Array(", "String(", "[]", "journal", "emit(", "trace
 def test_the_render_block_keeps_the_real_time_rules():
     """The render body (RT-BEGIN..RT-END) reads raw memory and atomics only:
     nothing in it may allocate, lock, log, or touch a class (retain/release)."""
-    text = SRC.read_text()
+    text = SRC.read_text(encoding="utf-8")
     body = text[text.index("// RT-BEGIN"):text.index("// RT-END")]
     code = "\n".join(x.split("//")[0] for x in body.splitlines())
     assert "func render(" in code
@@ -713,8 +714,8 @@ def test_live_a_held_delay_zero_arm_polls_and_does_not_spin(live, world):
     """Regression: with `delay: 0` under a speaking mouth the deadline is always
     "now"; the engine must poll at the 100 ms tick, not wake back-to-back."""
     record(world, delay=0)
-    (world["mouth"] / "playing.json").write_text("{}")
-    (world["mouth"] / "player.pid").write_text(str(os.getpid()))
+    (world["mouth"] / "playing.json").write_text("{}", encoding="utf-8")
+    (world["mouth"] / "player.pid").write_text(str(os.getpid()), encoding="utf-8")
     lv = live()
     lv.send(event("arm"))
     assert lv.wait_for("armed")
@@ -775,7 +776,7 @@ def read_wav(path: Path) -> tuple[int, list[float], list[float]]:
 def render(engine, world, steps, *, until, extra=(), env=None):
     """Run a script through the offline graph: (log, left, right)."""
     path = world["tmp"] / "steps.json"
-    path.write_text(json.dumps({"steps": steps, "until": until}))
+    path.write_text(json.dumps({"steps": steps, "until": until}), encoding="utf-8")
     out = world["tmp"] / "out.wav"
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"]),
                         "--offline", str(out), *extra],
@@ -918,7 +919,7 @@ def test_offline_the_trace_names_each_voice_start_frame(engine, world, sound):
     record(world, SID2, delay=0.5, file=sound)
     tr = world["tmp"] / "trace.jsonl"
     render(engine, world, [arm(0, SID), arm(0, SID2)], until=1.0, extra=["--trace", str(tr)])
-    voices = lines(tr.read_text())
+    voices = lines(tr.read_text(encoding="utf-8"))
     assert sorted((x["sid"], x["sample"]) for x in voices) == [(SID, RATE // 4), (SID2, RATE // 2)]
     assert all(x["ev"] == "voice" and x["host_ns"] is None and x["output"] == "offline"
                for x in voices)                       # offline: no host time to give
@@ -990,7 +991,7 @@ def test_live_the_trace_has_one_line_per_datagram_with_its_host_time(live, world
     lv.send(b"junk")
     lv.ping()
     after = time.clock_gettime_ns(time.CLOCK_UPTIME_RAW)
-    got = lines(tr.read_text())
+    got = lines(tr.read_text(encoding="utf-8"))
     assert [(x["ev"], x["kind"]) for x in got] == [("datagram", "event"), ("datagram", "event"),
                                                    ("datagram", "malformed"), ("datagram", "ping")]
     assert [x.get("event") for x in got[:2]] == ["arm", "end"]
@@ -1034,7 +1035,7 @@ def classify(engine, *paths, mounts=None, cwd=None) -> list[dict]:
 def mounts_file(world, **kinds) -> Path:
     """--mounts FILE: each kind -> a temp dir to treat as that kind of mount."""
     f = world["tmp"] / "mounts.json"
-    f.write_text(json.dumps([{"on": str(on), "kind": k} for k, on in kinds.items()]))
+    f.write_text(json.dumps([{"on": str(on), "kind": k} for k, on in kinds.items()]), encoding="utf-8")
     return f
 
 
@@ -1050,7 +1051,7 @@ def script_x(engine, world, steps, *extra, until=None, length=1.0, sessions=None
     doc = {"steps": steps}
     if until is not None:
         doc["until"] = until
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path),
                         "--sessions", str(sessions or world["root"]),
                         "--null-length", str(length), *extra],
@@ -1142,7 +1143,7 @@ def test_classify_allows_what_it_must(engine, world):
 def test_bad_mounts_exit_2(engine, world):
     bad = world["tmp"] / "bad.json"
     for body in ("{}", '[{"on": "rel", "kind": "network"}]', '[{"on": "/x", "kind": "fast"}]'):
-        bad.write_text(body)
+        bad.write_text(body, encoding="utf-8")
         r = subprocess.run([str(engine), "--classify", "/x", "--mounts", str(bad)],
                            capture_output=True, text=True, check=False, timeout=30)
         assert r.returncode == 2 and "--mounts" in r.stderr, body
@@ -1157,8 +1158,8 @@ def mouth_cases(world):
     a FIFO: an engine that opened it would block, and the run would time out."""
     share = world["tmp"] / "share"
     (share / "mouth").mkdir(parents=True)
-    (share / "mouth" / "playing.json").write_text("{}")
-    os.mkfifo(share / "mouth" / "player.pid")
+    (share / "mouth" / "playing.json").write_text("{}", encoding="utf-8")
+    mkfifo(share / "mouth" / "player.pid")
     f = mounts_file(world, network=share)
     home = Path(os.environ["HOME"])
     return [(home / "Documents" / "voicemode" / "mouth", "folder", ()),   # VOICEMODE_MOUTH_DIR there
@@ -1230,8 +1231,8 @@ def test_live_a_mouth_that_turns_protected_after_arm_holds_silence(live, world):
     home = Path(os.environ["HOME"])
     docs_mouth = home / "Documents" / "mouth"
     docs_mouth.mkdir(parents=True)
-    (docs_mouth / "playing.json").write_text("{}")
-    os.mkfifo(docs_mouth / "player.pid")
+    (docs_mouth / "playing.json").write_text("{}", encoding="utf-8")
+    mkfifo(docs_mouth / "player.pid")
     link = world["tmp"] / "mouth-link"
     link.symlink_to(world["mouth"])                           # an ordinary, silent mouth at arm
     record(world, body={"v": 1, "file": str(world["sound"]), "delay": 3.0, "pid": os.getpid(),
@@ -1270,7 +1271,7 @@ def seat_record(slot: Path, *, file: Path, mouth: Path, delay: float = 0) -> Pat
     slot.mkdir(parents=True, exist_ok=True)
     path = slot / f"engine.{os.getpid()}"
     path.write_text(json.dumps({"v": 1, "file": str(file), "delay": delay, "pid": os.getpid(),
-                                "mouth": str(mouth)}))
+                                "mouth": str(mouth)}), encoding="utf-8")
     return path
 
 
@@ -1411,8 +1412,8 @@ def test_live_a_tick_time_mouth_refusal_is_counted_once_per_episode(live, world)
     home = fake_home()
     docs_mouth = home / "Documents" / "mouth"
     docs_mouth.mkdir(parents=True)
-    (docs_mouth / "playing.json").write_text("{}")
-    os.mkfifo(docs_mouth / "player.pid")                     # opened, it would hang the engine
+    (docs_mouth / "playing.json").write_text("{}", encoding="utf-8")
+    mkfifo(docs_mouth / "player.pid")                     # opened, it would hang the engine
     link = world["tmp"] / "mouth-link"
     link.symlink_to(world["mouth"])
 
@@ -1449,9 +1450,9 @@ def test_live_a_tick_time_mouth_refusal_is_counted_once_per_episode(live, world)
 def test_a_mouth_reached_through_links_still_speaks(engine, world):
     real = world["tmp"] / "real-mouth"
     real.mkdir()
-    (real / "playing.json").write_text("{}")
+    (real / "playing.json").write_text("{}", encoding="utf-8")
     pidfile = world["tmp"] / "pid"
-    pidfile.write_text(str(os.getpid()))                     # a live pid: speaking
+    pidfile.write_text(str(os.getpid()), encoding="utf-8")                     # a live pid: speaking
     (real / "player.pid").symlink_to(pidfile)
     link = world["tmp"] / "mouth-link"
     link.symlink_to(real)
@@ -1459,7 +1460,7 @@ def test_a_mouth_reached_through_links_still_speaks(engine, world):
                         "mouth": str(link)})
     log = script(engine, world, [arm(0)], until=1)
     assert evs(log, "refused") == [] and evs(log, "played") == []   # held by the mouth
-    pidfile.write_text(str(dead_pid()))                      # the player is gone: silent
+    pidfile.write_text(str(dead_pid()), encoding="utf-8")                      # the player is gone: silent
     log = script(engine, world, [arm(0)], until=1)
     assert [x["sid"] for x in evs(log, "played")] == [SID]
 
@@ -1603,23 +1604,23 @@ def test_a_record_swapped_for_a_link_after_find_checked_it_is_never_read(engine,
 def test_a_record_that_is_a_fifo_never_hangs_the_engine(engine, world):
     slot = world["root"] / SID / "sounds" / "busy"
     slot.mkdir(parents=True)
-    os.mkfifo(slot / f"engine.{os.getpid()}")                       # no writer: a blocking open hangs
+    mkfifo(slot / f"engine.{os.getpid()}")                       # no writer: a blocking open hangs
     log = script(engine, world, [arm(0)], until=0.5)
     assert [x["sid"] for x in evs(log, "no-record")] == [SID] and evs(log, "armed") == []
 
 
 def test_a_record_larger_than_the_cap_is_not_read(engine, world):
     rec = record(world, delay=0)
-    body = json.loads(rec.read_text())
+    body = json.loads(rec.read_text(encoding="utf-8"))
     body["pad"] = "x" * 70_000
-    rec.write_text(json.dumps(body))
+    rec.write_text(json.dumps(body), encoding="utf-8")
     log = script(engine, world, [arm(0)], until=0.5)
     assert evs(log, "armed") == [] and [x["sid"] for x in evs(log, "no-record")] == [SID]
 
 
 def test_a_relink_step_without_a_target_is_a_script_error(engine, world):
     path = world["tmp"] / "steps.json"
-    path.write_text(json.dumps({"steps": [{"t": 0, "relink": str(world["sound"])}]}))
+    path.write_text(json.dumps({"steps": [{"t": 0, "relink": str(world["sound"])}]}), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"])],
                        capture_output=True, text=True, check=False, timeout=60)
     assert r.returncode == 2 and "relink step needs a to" in r.stderr
@@ -1748,7 +1749,7 @@ def test_a_record_dir_swapped_for_a_link_after_the_listing_is_never_read(engine,
 def test_a_relink_step_at_an_unknown_moment_is_a_script_error(engine, world):
     path = world["tmp"] / "steps.json"
     path.write_text(json.dumps({"steps": [{"t": 0, "relink": str(world["sound"]),
-                                           "to": str(world["sound"]), "at": "later"}]}))
+                                           "to": str(world["sound"]), "at": "later"}]}), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"])],
                        capture_output=True, text=True, check=False, timeout=60)
     assert r.returncode == 2 and "check, open or decode" in r.stderr
@@ -1763,18 +1764,18 @@ def test_a_relink_step_at_an_unknown_moment_is_a_script_error(engine, world):
 
 def not_a_pid_file(path: Path, kind: str) -> None:
     if kind == "fifo":
-        os.mkfifo(path)
+        mkfifo(path)
     else:
         path.mkdir()
 
 
 @pytest.mark.parametrize("kind", ["fifo", "dir"])
 def test_a_player_pid_that_is_not_a_file_never_blocks_and_is_not_live(engine, world, kind):
-    (world["mouth"] / "playing.json").write_text("{}")
+    (world["mouth"] / "playing.json").write_text("{}", encoding="utf-8")
     not_a_pid_file(world["mouth"] / "player.pid", kind)
     record(world, delay=0)
     path = world["tmp"] / "steps.json"
-    path.write_text(json.dumps({"steps": [arm(0)], "until": 0.5}))
+    path.write_text(json.dumps({"steps": [arm(0)], "until": 0.5}), encoding="utf-8")
     r = subprocess.run([str(engine), "--script", str(path), "--sessions", str(world["root"])],
                        capture_output=True, text=True, check=False, timeout=10)
     assert r.returncode == 0, r.stderr
@@ -1785,8 +1786,8 @@ def test_a_player_pid_that_is_not_a_file_never_blocks_and_is_not_live(engine, wo
 def test_live_a_fifo_player_pid_keeps_the_engine_responsive(live, world):
     """The tick reads the mouth every few ms: with the FIFO there the engine
     still plays (not live) and still answers a ping, on every tick after."""
-    (world["mouth"] / "playing.json").write_text("{}")
-    os.mkfifo(world["mouth"] / "player.pid")
+    (world["mouth"] / "playing.json").write_text("{}", encoding="utf-8")
+    mkfifo(world["mouth"] / "player.pid")
     record(world, delay=0.2)
     lv = live()
     lv.send(event("arm"))

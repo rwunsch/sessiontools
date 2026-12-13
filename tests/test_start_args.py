@@ -119,7 +119,7 @@ def _converse_help() -> str:
 
 
 def _converse_doc_item() -> str:
-    text = (ROOT / "docs" / "session-start-launcher.md").read_text()
+    text = (ROOT / "docs" / "session-start-launcher.md").read_text(encoding="utf-8")
     (item,) = re.findall(r"^- `--converse`:.*?(?=^- |^$)", text, re.MULTILINE | re.DOTALL)
     return " ".join(item.split())
 
@@ -199,7 +199,7 @@ FLAG_TOKEN = re.compile(r"(?<![\w-])(--[a-zA-Z][\w-]*|-[a-zA-Z])(?![\w-])")
 
 
 def vendor_help_flags(vendor: str) -> set[str]:
-    return set(FLAG_TOKEN.findall((FIXTURES / f"vendor-help-{vendor}.txt").read_text()))
+    return set(FLAG_TOKEN.findall((FIXTURES / f"vendor-help-{vendor}.txt").read_text(encoding="utf-8")))
 
 
 def launcher_flags() -> set[str]:

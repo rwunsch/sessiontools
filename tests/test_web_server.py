@@ -45,7 +45,7 @@ def home(monkeypatch) -> Iterator[Path]:
         monkeypatch.setenv("HOME", str(h))
         host = settings.package_dir("tools") / "session.json"
         host.parent.mkdir(parents=True)
-        host.write_text(json.dumps({"model": {"default": "opus"}}))
+        host.write_text(json.dumps({"model": {"default": "opus"}}), encoding="utf-8")
         yield h
 
 
@@ -408,13 +408,13 @@ def test_rendering_the_drawn_page_imports_neither_yaml_nor_jsonschema(tmp_path):
     tools = tmp_path / ".sessionkit" / settings.PACKAGES["sounds"] / "settings"
     tools.mkdir(parents=True)
     (tools / "sounds.schema.json").write_text(
-        (Path(__file__).resolve().parent.parent / "settings" / "sounds.schema.json").read_text())
-    (tools / "sounds.json").write_text(json.dumps({"enabled": True}))
+        (Path(__file__).resolve().parent.parent / "settings" / "sounds.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
+    (tools / "sounds.json").write_text(json.dumps({"enabled": True}), encoding="utf-8")
     extra = tmp_path / ".sessionkit" / "extra" / "settings"
     extra.mkdir(parents=True)
     (extra / ".alpha.schema.json").write_text(json.dumps(
-        {"type": "object", "properties": {"on": {"type": "boolean"}}}))
-    (extra / "alpha.json").write_text(json.dumps({"on": True}))
+        {"type": "object", "properties": {"on": {"type": "boolean"}}}), encoding="utf-8")
+    (extra / "alpha.json").write_text(json.dumps({"on": True}), encoding="utf-8")
     probe = ("import sys; from sessiontools.web import server; "
              "page = ''.join(server.settings_sections()); "
              "print(page.count('Drawn from'), 'yaml' in sys.modules, 'jsonschema' in sys.modules)")
@@ -474,13 +474,13 @@ def _extra(home: Path, package: str = "extra") -> Path:
 
 def test_s1_a_tool_with_an_installed_schema_is_drawn_from_it(door):
     tools = settings.package_dir("tools")
-    (tools / "sounds.schema.json").write_text((REPO / "settings" / "sounds.schema.json").read_text())
+    (tools / "sounds.schema.json").write_text((REPO / "settings" / "sounds.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
     # The template sets busy.trigger and locks it, so the host's own value
     # for it is ignored, as every reader of the cascade ignores it.
     template = tools / "sounds.template.json"
-    template.write_text(json.dumps({"busy": {"trigger": "landed"}, "_locked": ["busy.trigger"]}))
+    template.write_text(json.dumps({"busy": {"trigger": "landed"}, "_locked": ["busy.trigger"]}), encoding="utf-8")
     host = tools / "sounds.json"
-    host.write_text(json.dumps({"enabled": True, "busy": {"trigger": "batch"}}))
+    host.write_text(json.dumps({"enabled": True, "busy": {"trigger": "batch"}}), encoding="utf-8")
     part = _section_of(_settings_page(door), "sounds")
     assert "Settings of the sounds a seat plays on what its agent is doing." in part
     rows = part.split("<tr>")
@@ -525,7 +525,7 @@ def test_s4_a_browser_post_to_settings_passes_the_gate_and_is_refused_by_the_pag
 
 def test_s5_without_a_session_settings_names_no_tool(door):
     schema_path = _extra(door["home"]) / ".alpha.schema.json"
-    schema_path.write_text(json.dumps({"type": "object"}))
+    schema_path.write_text(json.dumps({"type": "object"}), encoding="utf-8")
     r, body = _req(door, "GET", "/settings/")
     assert r.status == 303 and r.getheader("Location") == "/login"
     for tool in (*settings.PACKAGES, "alpha"):
@@ -536,12 +536,12 @@ def test_s6_the_page_has_no_script_no_style_and_one_form_logout(door):
     # Drawn tools on the page too, not only flat tables: a mapped one with its
     # schema and a discovered one.
     tools = settings.package_dir("tools")
-    (tools / "sounds.schema.json").write_text((REPO / "settings" / "sounds.schema.json").read_text())
+    (tools / "sounds.schema.json").write_text((REPO / "settings" / "sounds.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
     folder = _extra(door["home"])
     (folder / ".alpha.schema.json").write_text(json.dumps(
         {"type": "object", "properties": {"g": {"type": "object", "properties": {
-            "on": {"type": "boolean"}}}}}))
-    (folder / "alpha.json").write_text(json.dumps({"g": {"on": True}}))
+            "on": {"type": "boolean"}}}}}), encoding="utf-8")
+    (folder / "alpha.json").write_text(json.dumps({"g": {"on": True}}), encoding="utf-8")
     body = _settings_page(door)
     assert body.count("Drawn from") == 2
     m = _markup(body)
@@ -555,14 +555,14 @@ def test_d1_a_discovered_tool_is_drawn_after_the_mapped_ones_from_its_folder(doo
     (folder / ".alpha.schema.json").write_text(json.dumps({
         "type": "object", "title": "Alpha",
         "properties": {"a": {"type": "integer"}, "b": {"type": "integer"},
-                       "c": {"type": "integer"}}}))
+                       "c": {"type": "integer"}}}), encoding="utf-8")
     template = folder / "alpha.template.json"
-    template.write_text(json.dumps({"a": 1, "b": 1, "c": 1, "_locked": ["c"]}))
+    template.write_text(json.dumps({"a": 1, "b": 1, "c": 1, "_locked": ["c"]}), encoding="utf-8")
     host = folder / "alpha.json"
-    host.write_text(json.dumps({"b": 2, "c": 2}))
+    host.write_text(json.dumps({"b": 2, "c": 2}), encoding="utf-8")
     (folder / "alpha.d").mkdir()
     drop = folder / "alpha.d" / "10-x.json"
-    drop.write_text(json.dumps({"b": 3}))
+    drop.write_text(json.dumps({"b": 3}), encoding="utf-8")
     body = _settings_page(door)
     at = body.index('<section id="tool-alpha">')
     assert all(body.index(f'<section id="tool-{t}">') < at for t in settings.PACKAGES)
@@ -578,7 +578,7 @@ def test_d1_a_discovered_tool_is_drawn_after_the_mapped_ones_from_its_folder(doo
 
 def test_d4_a_mapped_tools_stray_schema_is_listed_once_and_not_drawn_twice(door):
     stray = settings.package_dir("tools") / ".ears.schema.json"
-    stray.write_text(json.dumps({"type": "object", "title": "Stray"}))
+    stray.write_text(json.dumps({"type": "object", "title": "Stray"}), encoding="utf-8")
     body = _settings_page(door)
     assert body.count('<section id="tool-ears">') == 1 and "Stray" not in body
     shown = body[body.index('<section id="not-shown">'):]
@@ -588,9 +588,9 @@ def test_d4_a_mapped_tools_stray_schema_is_listed_once_and_not_drawn_twice(door)
 @pytest.mark.parametrize("bad", ["{not json", "[1, 2]"])
 def test_d6_a_bad_discovered_schema_falls_back_to_the_flat_table(door, bad):
     folder = _extra(door["home"])
-    (folder / ".alpha.schema.json").write_text(bad)
-    (folder / "alpha.json").write_text(json.dumps({"mode": "quiet"}))
-    (folder / ".beta.schema.json").write_text(json.dumps({"type": "object", "title": "Beta"}))
+    (folder / ".alpha.schema.json").write_text(bad, encoding="utf-8")
+    (folder / "alpha.json").write_text(json.dumps({"mode": "quiet"}), encoding="utf-8")
+    (folder / ".beta.schema.json").write_text(json.dumps({"type": "object", "title": "Beta"}), encoding="utf-8")
     body = _settings_page(door)
     part = _section_of(body, "alpha")
     assert "unreadable schema" in part and "mode" in part and "&quot;quiet&quot;" in part
@@ -599,9 +599,9 @@ def test_d6_a_bad_discovered_schema_falls_back_to_the_flat_table(door, bad):
 
 def test_d6_a_discovered_tool_whose_values_cannot_be_read_says_so(door):
     folder = _extra(door["home"])
-    (folder / ".alpha.schema.json").write_text(json.dumps({"type": "object"}))
-    (folder / "alpha.json").write_text("[1, 2]")
-    (folder / ".beta.schema.json").write_text(json.dumps({"type": "object", "title": "Beta"}))
+    (folder / ".alpha.schema.json").write_text(json.dumps({"type": "object"}), encoding="utf-8")
+    (folder / "alpha.json").write_text("[1, 2]", encoding="utf-8")
+    (folder / ".beta.schema.json").write_text(json.dumps({"type": "object", "title": "Beta"}), encoding="utf-8")
     body = _settings_page(door)
     assert "unreadable: SettingsError" in _section_of(body, "alpha")
     assert "<h2>Beta <code>beta</code></h2>" in body
@@ -609,8 +609,8 @@ def test_d6_a_discovered_tool_whose_values_cannot_be_read_says_so(door):
 
 def test_d10_a_page_with_discovered_tools_writes_nothing(door):
     folder = _extra(door["home"])
-    (folder / ".alpha.schema.json").write_text(json.dumps({"type": "object"}))
-    (folder / "alpha.json").write_text(json.dumps({"on": True}))
+    (folder / ".alpha.schema.json").write_text(json.dumps({"type": "object"}), encoding="utf-8")
+    (folder / "alpha.json").write_text(json.dumps({"on": True}), encoding="utf-8")
     token = _login(door)
     before = _tree_hash(settings.kit_root())
     r, _ = _req(door, "GET", "/settings/", cookie=token)
@@ -627,8 +627,8 @@ def test_d11_hostile_text_in_a_discovered_tool_is_escaped(door, bad):
     folder = _extra(door["home"])
     (folder / ".alpha.schema.json").write_text(json.dumps({
         "type": "object", "title": bad, "description": bad,
-        "properties": {"k": {"type": "string", "title": bad, "x-hint": bad}}}))
-    (folder / "alpha.json").write_text(json.dumps({"k": bad, bad: bad}))
+        "properties": {"k": {"type": "string", "title": bad, "x-hint": bad}}}), encoding="utf-8")
+    (folder / "alpha.json").write_text(json.dumps({"k": bad, bad: bad}), encoding="utf-8")
     body = _settings_page(door)
     assert "Drawn from" in _section_of(body, "alpha")  # the drawn path, not a flat table
     m = _markup(body)

@@ -57,7 +57,7 @@ class FakeHost:
             self.panes[pid] = pane
         data = {"pid": pid, "sessionId": f"0000{pid:04d}-0000-4000-8000-000000000134",
                 "status": "shell", "updatedAt": (T0 + 120) * 1000, "procStart": START}
-        (cc.sidecar_dir() / f"{pid}.json").write_text(json.dumps(data))
+        (cc.sidecar_dir() / f"{pid}.json").write_text(json.dumps(data), encoding="utf-8")
         return pid
 
     def run(self, arguments, socket=None, env=None, timeout=None):
@@ -184,7 +184,7 @@ def test_no_format_sessiontools_ships_holds_a_command_substitution():
         if not path.is_file() or "__pycache__" in path.parts:
             continue
         try:
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
         if "#(" in text:
@@ -209,7 +209,7 @@ def test_help_says_busy_is_not_cache_warm(argv, capsys):
 
 def test_the_doc_says_busy_is_not_cache_warm():
     from pathlib import Path
-    doc = (Path(__file__).resolve().parents[1] / "docs" / "pane-state-signal.md").read_text()
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "pane-state-signal.md").read_text(encoding="utf-8")
     text = " ".join(doc.split())
     assert "BUSY is not cache-warm" in text
     assert "backgrounded wait" in text and "no gate should key on pane-state" in text

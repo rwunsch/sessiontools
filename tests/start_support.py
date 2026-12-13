@@ -52,9 +52,9 @@ def make_agents_root(tmp_path: Path, name: str = "scout", front_matter: str = ""
     text = f"---\n{front_matter}---\n{body}" if front_matter else body
     if layout == "dir":
         (root / name).mkdir()
-        (root / name / f"{name}.md").write_text(text)
+        (root / name / f"{name}.md").write_text(text, encoding="utf-8")
     else:
-        (root / f"{name}.md").write_text(text)
+        (root / f"{name}.md").write_text(text, encoding="utf-8")
     return str(root)
 
 
@@ -166,7 +166,7 @@ printf '%%s'   "${CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION:-}" > "%(dir)s/suggestion
 
 
 def recorded_argv(record: Path) -> list[str]:
-    return (record / "argv").read_text().split("\0")[:-1]
+    return (record / "argv").read_text(encoding="utf-8").split("\0")[:-1]
 
 
 #: what `without_known_paths` writes in place of each path it neutralises
@@ -207,7 +207,7 @@ def launch_e2e(tmp_path: Path, *verb_args: str,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "claude"
-    stub.write_text(stub_body % {"dir": record})
+    stub.write_text(stub_body % {"dir": record}, encoding="utf-8")
     stub.chmod(0o755)
     root = make_agents_root(tmp_path, front_matter=front_matter)
     work = tmp_path / "work"
@@ -273,6 +273,6 @@ def write_key_init_stub(tmp_path: Path, exit_code: int = 0,
         body += KEY_INIT_SIGNING_BLOCK % {"pub": STUB_PUB}
     if exit_code:
         body += f"exit {exit_code}\n"
-    stub.write_text(body)
+    stub.write_text(body, encoding="utf-8")
     stub.chmod(0o755)
     return str(stub), str(record)

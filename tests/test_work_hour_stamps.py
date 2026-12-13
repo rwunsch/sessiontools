@@ -114,7 +114,7 @@ def test_a_stripped_stamp_passes():
 
 
 def test_this_file_does_not_trip_itself():
-    assert work_hour_lines(Path(__file__).read_text()) == []
+    assert work_hour_lines(Path(__file__).read_text(encoding="utf-8")) == []
 
 
 # --- it bites: through a real archive ------------------------------------------------------
@@ -130,11 +130,11 @@ def test_archive_hits_names_path_and_line_and_honours_export_ignore(tmp_path):
     git("init", "-q")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "notes.md").write_text(
-        "clean\n" + stamp("08:15", "Wed") + "\n" + stamp("14:05", "Thu") + "\n")
-    (tmp_path / "weekend.md").write_text(stamp("11:00", "Sat") + "\n")
-    (tmp_path / "diary.md").write_text(stamp("10:00", "Mon") + "\n")
+        "clean\n" + stamp("08:15", "Wed") + "\n" + stamp("14:05", "Thu") + "\n", encoding="utf-8")
+    (tmp_path / "weekend.md").write_text(stamp("11:00", "Sat") + "\n", encoding="utf-8")
+    (tmp_path / "diary.md").write_text(stamp("10:00", "Mon") + "\n", encoding="utf-8")
     (tmp_path / "blob.bin").write_bytes(b"\0" + stamp("10:00", "Mon").encode())
-    (tmp_path / ".gitattributes").write_text("/diary.md export-ignore\n")
+    (tmp_path / ".gitattributes").write_text("/diary.md export-ignore\n", encoding="utf-8")
     git("add", "-A")
     git("commit", "-q", "-m", "fixture")
     assert archive_hits(tmp_path) == ["docs/notes.md:3"]

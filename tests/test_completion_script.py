@@ -56,7 +56,7 @@ def scripts(tmp_path_factory) -> dict[str, Path]:
     out = {}
     for shell in completion.SHELLS:
         out[shell] = d / f"session.{shell}"
-        out[shell].write_text(completion.script(shell))
+        out[shell].write_text(completion.script(shell), encoding="utf-8")
     return out
 
 
@@ -66,7 +66,7 @@ def cwd(tmp_path_factory) -> Path:
     d = tmp_path_factory.mktemp("cwd")
     (d / "adir").mkdir()
     (d / "bdir").mkdir()
-    (d / "afile").write_text("")
+    (d / "afile").write_text("", encoding="utf-8")
     return d
 
 
@@ -358,7 +358,7 @@ def test_no_short_option_takes_a_value():
 def test_every_engine_variable_is_local_to_the_tab(scripts):
     """Each `_session_X=` the scripts assign is in the adapters' `local`."""
     for shell, path in scripts.items():
-        assigned = set(re.findall(r"\b(_session_[a-z]+)=", path.read_text()))
+        assigned = set(re.findall(r"\b(_session_[a-z]+)=", path.read_text(encoding="utf-8")))
         assert assigned == set(completion._LOCALS.split()), shell
 
 

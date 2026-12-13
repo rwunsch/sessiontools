@@ -168,7 +168,7 @@ def test_an_old_root_linked_to_tools_state_is_a_fresh_host(tmp_path):
 
 def test_a_plain_file_at_the_old_root_is_no_live_host(tmp_path):
     env = env_for(tmp_path)
-    settings.session_root(env).write_text("not a folder")
+    settings.session_root(env).write_text("not a folder", encoding="utf-8")
     assert settings.old_root_real(env) is False
     assert settings.leaf_path("seats", env)[1] == "fresh-new"
 
@@ -240,7 +240,7 @@ def test_both_real_old_wins_and_new_is_stranded(tmp_path, leaf):
     old.mkdir(parents=True)
     new.mkdir(parents=True)
     assert settings.leaf_stranded(leaf, env) is None             # empty: nothing stranded
-    (new / "something").write_text("x")
+    (new / "something").write_text("x", encoding="utf-8")
     assert settings.leaf_path(leaf, env) == (old, "old")
     assert ROOTS[leaf](env) == old
     assert settings.leaf_stranded(leaf, env) == new
@@ -297,7 +297,7 @@ def old_layout(home: Path) -> None:
     (home / OLD["sessions"] / SID / "settings").mkdir(parents=True)
     (home / OLD["seats"] / "scout" / "settings").mkdir(parents=True)
     (home / OLD["agent"] / "config" / "alice").mkdir(parents=True)
-    (home / OLD["agent"] / "config" / "alice" / "alice.md").write_text("---\n---\n")
+    (home / OLD["agent"] / "config" / "alice" / "alice.md").write_text("---\n---\n", encoding="utf-8")
     (home / OLD["agent"] / "home" / "alice").mkdir(parents=True)
 
 
@@ -545,7 +545,7 @@ def fresh_word(leaf: str, env: dict) -> str:
 
 def bash_fresh(root: Path, state: Path) -> str:
     """Run the hooks' own `fresh` function, cut from hooks/session-dir.sh."""
-    text = SESSION_DIR_SH.read_text()
+    text = SESSION_DIR_SH.read_text(encoding="utf-8")
     m = re.search(r"^fresh\(\) \{.*?^\}$", text, re.MULTILINE | re.DOTALL)
     assert m, "hooks/session-dir.sh has no fresh() function"
     r = subprocess.run(["/bin/sh", "-c",
@@ -557,7 +557,7 @@ def bash_fresh(root: Path, state: Path) -> str:
 
 def bash_leaf(old: Path, new: Path, fresh: str) -> str:
     """Run the hooks' own `leaf` function, cut from hooks/session-dir.sh."""
-    text = SESSION_DIR_SH.read_text()
+    text = SESSION_DIR_SH.read_text(encoding="utf-8")
     m = re.search(r"^leaf\(\) \{.*?^\}$", text, re.MULTILINE | re.DOTALL)
     assert m, "hooks/session-dir.sh has no leaf() function"
     r = subprocess.run(["/bin/sh", "-c",
@@ -608,7 +608,7 @@ def test_the_hooks_bash_fresh_is_old_root_real(tmp_path, layout):
     if layout == "real":
         root.mkdir()
     elif layout == "file":
-        root.write_text("x")
+        root.write_text("x", encoding="utf-8")
     elif layout == "linked-to-state":
         root.symlink_to(state)
     elif layout == "linked-into-state":                  # samefile EXACTLY, not "under"
@@ -623,7 +623,7 @@ def test_the_hooks_bash_fresh_is_old_root_real(tmp_path, layout):
 
 
 def test_the_hook_spells_each_leaf_as_settings_does():
-    text = SESSION_DIR_SH.read_text() + SHIM.read_text()   # sessions there, sound here
+    text = SESSION_DIR_SH.read_text(encoding="utf-8") + SHIM.read_text(encoding="utf-8")   # sessions there, sound here
     h = {"HOME": "/H"}
 
     def spell(p: Path) -> str:
@@ -686,16 +686,16 @@ def test_no_module_spells_an_old_path_but_the_allowed():
             rel = path.relative_to(ROOT).as_posix()
             if rel in ALLOWED:
                 continue
-            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            for n, line in enumerate(path.read_text(errors="replace", encoding="utf-8").splitlines(), 1):
                 if SPELLING.search(line) and not AS_OLD.search(line):
                     bad.append(f"{rel}:{n}: {line.strip()}")
     assert bad == []
 
 
 def test_the_allowed_spellings_are_only_where_they_are_said_to_be():
-    cli = (ROOT / "src/sessiontools/cli.py").read_text().splitlines()
+    cli = (ROOT / "src/sessiontools/cli.py").read_text(encoding="utf-8").splitlines()
     assert [s for s in cli if SPELLING.search(s)] == [
         "    session completion bash > ~/.local/share/bash-completion/completions/session"]
-    swift = (ROOT / "src/sessiontools/sound/engine.swift").read_text().splitlines()
+    swift = (ROOT / "src/sessiontools/sound/engine.swift").read_text(encoding="utf-8").splitlines()
     assert [s for s in swift if SPELLING.search(s) and not s.lstrip().startswith("//")] == [
         'var sessions = "~/.session/sessions"']

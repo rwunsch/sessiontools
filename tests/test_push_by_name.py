@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from git_support import HOOKS_OFF, hermetic_env
+from git_support import BLANK_DIR, HOOKS_OFF, hermetic_env
 
 ROOT = Path(__file__).resolve().parent.parent
 MAKEFILE = ROOT / "Makefile"
@@ -36,7 +36,7 @@ needs_make_uv = pytest.mark.skipif(
 
 def push_recipe() -> str:
     """The `push:` rule and its recipe lines, as the Makefile holds them."""
-    lines = MAKEFILE.read_text().splitlines()
+    lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
     (start,) = [i for i, line in enumerate(lines) if line.startswith("push:")]
     recipe = [lines[start]]
     for line in lines[start + 1:]:
@@ -53,7 +53,7 @@ def env() -> dict[str, str]:
         e.pop(var, None)
     # No hook runs in the throwaway repos (make's git cannot take HOOKS_OFF).
     e |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath",
-          "GIT_CONFIG_VALUE_0": os.devnull, "UV_OFFLINE": "1", "UV_PYTHON": sys.executable}
+          "GIT_CONFIG_VALUE_0": BLANK_DIR, "UV_OFFLINE": "1", "UV_PYTHON": sys.executable}
     return e
 
 
@@ -73,12 +73,12 @@ def repo(tmp_path: Path) -> tuple[Path, Path]:
     work.mkdir()
     git(work, "init", "-q", "-b", "main")
     (work / "pyproject.toml").write_text(
-        f'[project]\nname = "x"\nversion = "{VERSION}"\nrequires-python = ">=3.11"\n')
-    (work / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n")
+        f'[project]\nname = "x"\nversion = "{VERSION}"\nrequires-python = ">=3.11"\n', encoding="utf-8")
+    (work / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n", encoding="utf-8")
     # release.py records the version on uv.lock's root line, so it needs one.
     (work / "uv.lock").write_text(
         'version = 1\nrevision = 3\nrequires-python = ">=3.11"\n\n'
-        f'[[package]]\nname = "x"\nversion = "{VERSION}"\nsource = {{ editable = "." }}\n')
+        f'[[package]]\nname = "x"\nversion = "{VERSION}"\nsource = {{ editable = "." }}\n', encoding="utf-8")
     git(work, "add", "--", "pyproject.toml", "CHANGELOG.md", "uv.lock")
     git(work, "commit", "-q", "-m", "init")
     git(work, "remote", "add", "origin", str(origin))
@@ -115,7 +115,7 @@ def load_release():
 
 def test_release_py_prints_no_every_tag_line():
     """No print, and no returned push line, in release.py says --tags."""
-    code = [line for line in RELEASE.read_text().splitlines()
+    code = [line for line in RELEASE.read_text(encoding="utf-8").splitlines()
             if "print(" in line or "git push" in line and "return" in line]
     assert any("push_line(tag)" in line for line in code), code
     for line in code:
@@ -170,7 +170,7 @@ def test_make_push_sends_the_branch_and_only_the_release_tag(repo):
 @needs_make_uv
 def test_make_push_refuses_when_the_version_cannot_be_read(repo):
     work, origin = repo
-    (work / "pyproject.toml").write_text("not toml [\n")
+    (work / "pyproject.toml").write_text("not toml [\n", encoding="utf-8")
     out = make_push(work)
     assert out.returncode != 0
     assert "could not read the version" in out.stderr, out.stderr
@@ -178,7 +178,7 @@ def test_make_push_refuses_when_the_version_cannot_be_read(repo):
 
 
 def test_the_push_docs_say_by_name():
-    text = (ROOT / "docs" / "building-and-testing.md").read_text()
+    text = (ROOT / "docs" / "building-and-testing.md").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "`git push origin HEAD && git push origin vX.Y.Z`" in flat
     assert not re.search(r"pushes the branch and the tags", flat)

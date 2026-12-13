@@ -229,7 +229,7 @@ def test_load_revalidates_what_it_reads(tmp_path):
     d = tmp_path / "web"
     rooms.save(d, rooms.Discovery())
     data = {"rooms": [{**TALK, "command": ["sessionvoice-web", "--port", "1", "{socket}"]}]}
-    (d / rooms.ROOMS_FILE).write_text(json.dumps(data))
+    (d / rooms.ROOMS_FILE).write_text(json.dumps(data), encoding="utf-8")
     back = rooms.load(d)
     assert back.rooms == {} and [e.name for e in back.absent] == ["talk"]
     assert "TCP" in back.refused[0][1]

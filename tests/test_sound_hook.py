@@ -161,7 +161,7 @@ def test_the_port_is_one_constant_in_python_and_both_swift_sources():
     assert engine_client.PORT == 44100
     for src, pattern in [("engine.swift", r"let defaultPort = (\d+)"),
                          ("event.swift", r"let defaultPort: UInt16 = (\d+)")]:
-        (found,) = re.findall(pattern, (SOUND_SRC / src).read_text())
+        (found,) = re.findall(pattern, (SOUND_SRC / src).read_text(encoding="utf-8"))
         assert int(found) == engine_client.PORT, src
 
 
@@ -189,7 +189,7 @@ def test_installed_means_an_executable_sender(tmp_path):
     env = {engine_client.HOME_ENV: str(tmp_path)}
     assert engine_client.installed(env) is False
     (tmp_path / "bin").mkdir()
-    (tmp_path / "bin" / "sound-event").write_text("#!/bin/sh\n")
+    (tmp_path / "bin" / "sound-event").write_text("#!/bin/sh\n", encoding="utf-8")
     assert engine_client.installed(env) is False
     (tmp_path / "bin" / "sound-event").chmod(0o755)
     assert engine_client.installed(env) is True
@@ -316,7 +316,7 @@ def test_nothing_listening_is_exit_0_and_silent(sender_bin):
 
 def test_the_sender_imports_darwin_only():
     """No Foundation: +1.1 ms on every tool (design.md decision 5)."""
-    src = (SOUND_SRC / "event.swift").read_text()
+    src = (SOUND_SRC / "event.swift").read_text(encoding="utf-8")
     imports = [x.split()[1] for x in src.splitlines() if x.startswith("import ")]
     assert imports == ["Darwin"]
 
@@ -333,16 +333,16 @@ class Rig:
         self.session = self.sessions / SID
         self.session.mkdir(parents=True)
         self.wav = root / "dance.wav"
-        self.wav.write_text("RIFF")
+        self.wav.write_text("RIFF", encoding="utf-8")
         self.bin = root / "bin"
         self.bin.mkdir()
         self.mark = root / "played"
         player = self.bin / "afplay"
-        player.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexec sleep 30\n')
+        player.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexec sleep 30\n', encoding="utf-8")
         player.chmod(0o755)
         self.pymark = root / "python-started"
         py = self.bin / "python3"
-        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n')
+        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
         py.chmod(0o755)
         self.home = root / "sound-home"
         (self.home / "bin").mkdir(parents=True)
@@ -364,7 +364,7 @@ class Rig:
         block = {k: v for k, v in block.items() if v is not None}
         path = self.session / "settings" / "sounds.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"enabled": True, "busy": block}))
+        path.write_text(json.dumps({"enabled": True, "busy": block}), encoding="utf-8")
         old = time.time() - 30          # older than any record a test writes
         os.utime(path, (old, old))
         return path
@@ -388,13 +388,13 @@ class Rig:
 
     def python_runs(self) -> int:
         try:
-            return len(self.pymark.read_text().split())
+            return len(self.pymark.read_text(encoding="utf-8").split())
         except FileNotFoundError:
             return 0
 
     def players(self) -> list[int]:
         try:
-            return [int(x) for x in self.mark.read_text().split()]
+            return [int(x) for x in self.mark.read_text(encoding="utf-8").split()]
         except FileNotFoundError:
             return []
 
@@ -413,7 +413,7 @@ def rig(tmp_path, monkeypatch, fake):
     """A rig whose engine is `fake` and whose sender is a stand-in that only
     needs to be executable (python never runs it)."""
     stand_in = tmp_path / "stand-in-sender"
-    stand_in.write_text("#!/bin/sh\nexit 0\n")
+    stand_in.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     stand_in.chmod(0o755)
     r = Rig(tmp_path, fake.port, stand_in)
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -455,9 +455,9 @@ def test_the_player_key(rig, macos, value, player):
 @pytest.mark.parametrize("value", ["Engine", "AFPLAY", "mouth", "", 5, True, None, ["engine"]])
 def test_any_other_player_is_silent_in_every_mode(rig, value):
     path = rig.settings()
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     doc["busy"]["player"] = value                 # null included: set, and not a player
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     assert busy.config(SID) is None
 
 
@@ -473,7 +473,7 @@ def test_the_engine_arm_writes_the_record_and_sends_arm(rig, fake):
     assert busy.arm({"session_id": SID}, rig.env()) == busy.ENGINE
     after = time.time()
     rec = rig.record()
-    body = json.loads(rec.read_text())
+    body = json.loads(rec.read_text(encoding="utf-8"))
     assert body == {"v": 1, "file": str(rig.wav), "delay": 2.5, "pid": os.getpid(),
                     "mouth": str(rig.mouth)}
     st = rec.stat()
@@ -490,9 +490,9 @@ def test_the_engine_arm_unlinks_every_other_record(rig, fake):
     rig.settings()
     rig.busy.mkdir(parents=True)
     old = rig.record(999_999)
-    old.write_text("{}")
+    old.write_text("{}", encoding="utf-8")
     keep = rig.busy / "engine.notapid"
-    keep.write_text("x")
+    keep.write_text("x", encoding="utf-8")
     busy.arm({"session_id": SID}, rig.env())
     assert sorted(p.name for p in busy.records(rig.busy)) == [rig.record().name]
     assert keep.exists(), "only engine.<digits> is a record"
@@ -582,15 +582,15 @@ def test_an_engine_seat_with_a_stop_sound_plays_it_and_the_record_survives(shim_
     record survives), and nothing is sent beyond the shim's own `stop`."""
     path = shim_rig.settings()
     done = shim_rig.root / "done.aiff"
-    done.write_text("FORM")
-    data = json.loads(path.read_text())
+    done.write_text("FORM", encoding="utf-8")
+    data = json.loads(path.read_text(encoding="utf-8"))
     data["stop"] = {"file": str(done)}
     stat_before = path.stat()
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     os.utime(path, (stat_before.st_atime, stat_before.st_mtime))   # still old
     log = shim_rig.root / "mouth.log"
     mouth = shim_rig.bin / "mouth"
-    mouth.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\nexit 0\n')
+    mouth.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\nexit 0\n', encoding="utf-8")
     mouth.chmod(0o755)
     shim_rig.shim("arm")
     assert shim_rig.python_runs() == 1 and shim_rig.record().exists()
@@ -604,7 +604,7 @@ def test_an_engine_seat_with_a_stop_sound_plays_it_and_the_record_survives(shim_
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and not log.exists():
         time.sleep(0.02)
-    assert log.read_text().splitlines() == [f"play {done}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"play {done}"]
     assert shim_rig.players() == []                       # no afplay
 
 
@@ -644,7 +644,7 @@ def test_turn_mark_on_and_present_a_subagents_arm_is_still_not_sent(shim_rig, fa
     shim_rig.shim("arm")
     fake.drain()
     mark = shim_rig.session / "turn-ended"
-    mark.write_text('{"v": 1, "at": 1.0}\n')
+    mark.write_text('{"v": 1, "at": 1.0}\n', encoding="utf-8")
     shim_rig.shim("arm", {"agent_id": "a0c2"}, SESSIONTOOLS_HOOK_TURN="on")
     assert fake.drain() == []
     assert mark.exists(), "a subagent's event changed the turn mark"
@@ -693,9 +693,9 @@ def test_switching_to_afplay_mid_session_through_the_shim(shim_rig, fake):
     path = shim_rig.settings()
     shim_rig.shim("arm")
     fake.drain()
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     doc["busy"].update(player="afplay", delay=30)
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     new = time.time() + 5
     os.utime(path, (new, new))
     shim_rig.shim("arm")
@@ -711,7 +711,7 @@ def test_a_stale_record_beside_an_armed_afplay_slot_end_reaches_both(shim_rig, f
     shim_rig.settings(player="afplay", delay=30)
     shim_rig.shim("arm")
     assert (shim_rig.busy / "token").exists()
-    shim_rig.record().write_text("{}")             # a stale record
+    shim_rig.record().write_text("{}", encoding="utf-8")             # a stale record
     shim_rig.shim("end", {"agent_id": "a0c2"})
     assert fake.drain() == [] and (shim_rig.busy / "token").exists()
     shim_rig.shim("end")
@@ -724,7 +724,7 @@ def test_without_claude_pid_stop_and_clear_glob_for_a_record(shim_rig, fake):
     starts python once to stamp the stop sound's `off` (it has no stamp yet);
     the second Stop starts none. The datagrams are as before."""
     shim_rig.busy.mkdir(parents=True)
-    shim_rig.record(424242).write_text("{}")
+    shim_rig.record(424242).write_text("{}", encoding="utf-8")
     shim_rig.shim("stop", CLAUDE_PID=None)
     shim_rig.shim("clear", CLAUDE_PID=None)
     shim_rig.shim("end", CLAUDE_PID="")
@@ -739,7 +739,7 @@ def test_without_claude_pid_stop_and_clear_glob_for_a_record(shim_rig, fake):
 
 def test_with_claude_pid_a_record_for_another_pid_is_not_this_seats(shim_rig, fake):
     shim_rig.busy.mkdir(parents=True)
-    shim_rig.record(424242).write_text("{}")
+    shim_rig.record(424242).write_text("{}", encoding="utf-8")
     shim_rig.shim("end")
     assert fake.drain() == [] and shim_rig.python_runs() == 0
 
@@ -867,13 +867,13 @@ def test_python_send_and_the_sender_both_drive_the_do_001_engine(engine_bin, sen
 # --- the wiring and the docs ---------------------------------------------------------------
 
 def test_the_schema_names_the_player():
-    player = json.loads(SCHEMA.read_text())["properties"]["busy"]["properties"]["player"]
+    player = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["busy"]["properties"]["player"]
     assert player["enum"] == ["afplay", "engine", "paplay", "pw-play", "aplay"]
     assert player["type"] == "string"
 
 
 def test_hooks_json_names_the_player_and_the_port():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     assert "busy.player" in description and "127.0.0.1:44100" in description
 
 
@@ -893,7 +893,7 @@ def tripwire_path(root: Path) -> tuple[str, Path]:
     trip.mkdir()
     log = root / "tripped"
     stub = root / "tripwire-stub"
-    stub.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "${{0##*/}}" >> "{log}"\n')
+    stub.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "${{0##*/}}" >> "{log}"\n', encoding="utf-8")
     stub.chmod(0o755)
     names = {"python3", "afplay"}
     for d in ("/bin", "/usr/bin"):
@@ -905,7 +905,7 @@ def tripwire_path(root: Path) -> tuple[str, Path]:
 
 def tripped(log: Path) -> list[str]:
     try:
-        return log.read_text().split()
+        return log.read_text(encoding="utf-8").split()
     except FileNotFoundError:
         return []
 
@@ -934,7 +934,7 @@ def test_the_stat_fast_paths_run_no_external_command(shim_rig, fake):
     shim_rig.shim("end", PATH=path)          # nothing armed in any slot
     shim_rig.shim("clear", PATH=path)
     shim_rig.busy.mkdir(parents=True)
-    (shim_rig.busy / "token").write_text("t")
+    (shim_rig.busy / "token").write_text("t", encoding="utf-8")
     shim_rig.shim("arm", PATH=path)          # this batch is armed already
     ran = tripped(log)
     assert ran == [], f"a stat fast path ran external commands: {ran}"
@@ -949,7 +949,7 @@ def test_the_shim_finds_src_when_run_by_a_bare_name(shim_rig, fake):
     # No site-packages (-S): the venv's installed sessiontools would import
     # whatever src says, so only src/ itself can make this arm work.
     py = shim_rig.root / "python-no-site"
-    py.write_text(f'#!/bin/sh\necho x >> "{shim_rig.pymark}"\nexec "{sys.executable}" -S "$@"\n')
+    py.write_text(f'#!/bin/sh\necho x >> "{shim_rig.pymark}"\nexec "{sys.executable}" -S "$@"\n', encoding="utf-8")
     py.chmod(0o755)
     body = json.dumps({"session_id": SID, "hook_event_name": "PreToolUse"})
     r = subprocess.run(["/bin/sh", "busy-sound", "arm"], cwd=SHIM.parent, input=body,

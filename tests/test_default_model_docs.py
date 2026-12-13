@@ -150,9 +150,9 @@ def test_every_subverb_is_on_the_page():
 
 
 def test_the_page_is_linked_from_the_readme_and_the_verb_page():
-    assert "[default-model]: docs/default-model.md" in (ROOT / "README.md").read_text()
+    assert "[default-model]: docs/default-model.md" in (ROOT / "README.md").read_text(encoding="utf-8")
     for name in ("docs/session.md", "docs/settings.md", "docs/configuration.md"):
-        assert "[default-model]: default-model.md" in (ROOT / name).read_text(), name
+        assert "[default-model]: default-model.md" in (ROOT / name).read_text(encoding="utf-8"), name
 
 
 def test_the_verb_page_form_line_names_every_subverb():

@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 
 from sessiontools import sed_guard as G
 
@@ -71,7 +72,7 @@ def marked_python(tmp_path: Path, real: str = sys.executable) -> tuple[Path, Pat
 
 def starts(mark: Path) -> int:
     try:
-        return len(mark.read_text().split())
+        return len(mark.read_text(encoding="utf-8").split())
     except FileNotFoundError:
         return 0
 
@@ -446,7 +447,7 @@ def test_the_payload_reaches_python_byte_for_byte(gnu_first):
 # --- hooks.json registers it and says what it does --------------------------------
 
 def test_hooks_json_registers_the_guard_on_bash_pretooluse():
-    entries = json.loads(HOOKS.read_text())["hooks"]["PreToolUse"]
+    entries = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
     assert {"matcher": "Bash", "hooks": [{
         "type": "command",
         "command": '"${CLAUDE_PLUGIN_ROOT}/hooks/sed-guard"',
@@ -455,7 +456,7 @@ def test_hooks_json_registers_the_guard_on_bash_pretooluse():
 
 
 def test_hooks_json_says_what_the_guard_does():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     guard = description[description.index("sed-guard, the sed guard"):]
     guard = guard[:guard.index("(hooks/sed-guard, sessiontools.sed_guard)")]
     for word in ("ON BY DEFAULT", "sed -i ''", "GNU", "PARSES", "heredoc", "--version",
@@ -466,28 +467,29 @@ def test_hooks_json_says_what_the_guard_does():
 
 # --- the shim, statically --------------------------------------------------------
 
+@posix_modes
 def test_the_shim_exists_is_executable_and_posix_sh():
     assert SHIM.is_file()
     assert SHIM.stat().st_mode & stat.S_IXUSR
-    assert SHIM.read_text().startswith("#!/bin/sh\n")
+    assert SHIM.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
     assert subprocess.run(["/bin/sh", "-n", str(SHIM)], check=False).returncode == 0
 
 
 def test_the_shim_sources_the_one_picker_and_keeps_no_copy():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert '. "$here/pick-python.sh"' in text
     assert "pick() {" not in text
     assert "SESSIONTOOLS_PYTHON:-" not in text
 
 
 def test_the_shim_never_runs_a_bare_python3():
-    code = [line for line in SHIM.read_text().splitlines()
+    code = [line for line in SHIM.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
     assert not any(re.search(r"(^|[\s;|&(])python3\b", line) for line in code), code
 
 
 def test_the_variable_names_agree_between_the_shim_and_the_module():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert G.SWITCH_ENV in text and "sessiontools.sed_guard" in text
 
 
@@ -495,6 +497,6 @@ def test_the_module_never_writes_a_settings_file():
     """Plugin only: nothing here touches ~/.claude/settings.json or any
     global file (README Requirement 1)."""
     for source in (MODULE, SHIM):
-        text = source.read_text()
+        text = source.read_text(encoding="utf-8")
         assert "settings.json" not in text
         assert not re.search(r"(?<![A-Za-z])open\(|write_text|write_bytes", text)

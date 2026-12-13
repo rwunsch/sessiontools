@@ -142,7 +142,7 @@ def transcript(path: Path, kb: int) -> None:
         "content": [{"type": "text", "text": "x" * 600}],
         "usage": {"input_tokens": 12, "cache_creation_input_tokens": 400,
                   "cache_read_input_tokens": 90000, "output_tokens": 300}}}) + "\n"
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(line * max(1, kb * 1024 // len(line)))
 
 
@@ -159,7 +159,7 @@ def write_seats(world: Path, panes: list[tuple[str, int]], cwds: int, kb: int) -
         (sidecars / f"{sid}.json").write_text(json.dumps({
             "sessionId": sid, "pid": pid, "cwd": str(cwd), "procStart": starts.get(pid),
             "status": "busy" if i % 3 == 0 else "idle", "updatedAt": now_ms - i * 1000,
-            "startedAt": now_ms - 3_600_000, "name": f"seat-{i}", "version": "fixture"}))
+            "startedAt": now_ms - 3_600_000, "name": f"seat-{i}", "version": "fixture"}), encoding="utf-8")
         folder = projects / encode_dir(str(cwd))
         folder.mkdir(exist_ok=True)
         transcript(folder / f"{sid}.jsonl", kb)
@@ -175,7 +175,7 @@ def write_shims(world: Path) -> Path:
             continue
         shim = shims / tool
         shim.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "{tool} $*" >> "$ST111_FORKLOG"\n'
-                        f'exec {real} "$@"\n')
+                        f'exec {real} "$@"\n', encoding="utf-8")
         shim.chmod(0o755)
     return shims
 
@@ -209,14 +209,14 @@ def end_to_end(world: Path, runs: int, served: bool = False) -> list[dict]:
     code = "import sys; from sessiontools.cli import main; sys.exit(main(['list', '--json']))"
     results = []
     for _ in range(runs):
-        log.write_text("")
+        log.write_text("", encoding="utf-8")
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         t0 = time.perf_counter()
         out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
                              text=True, timeout=600, check=False)
         wall = time.perf_counter() - t0
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
-        lines = log.read_text().splitlines()
+        lines = log.read_text(encoding="utf-8").splitlines()
         forks = {tool: sum(1 for x in lines if x.split(" ", 1)[0] == tool) for tool in SHIMMED}
         try:
             listed = json.loads(out.stdout)
@@ -384,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         print(report(result), flush=True)
         results.append(result)
     if a.json:
-        Path(a.json).write_text(json.dumps(results, indent=2) + "\n")
+        Path(a.json).write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

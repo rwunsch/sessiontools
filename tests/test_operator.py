@@ -55,11 +55,11 @@ def _settings_dir() -> Path:
 
 def _host_settings(data=None, raw=None):
     (_settings_dir() / "session.json").write_text(
-        raw if raw is not None else json.dumps(data))
+        raw if raw is not None else json.dumps(data), encoding="utf-8")
 
 
 def _template_settings(data):
-    (_settings_dir() / "session.template.json").write_text(json.dumps(data))
+    (_settings_dir() / "session.template.json").write_text(json.dumps(data), encoding="utf-8")
 
 
 def _mail(tmp_path, *boxes):
@@ -241,7 +241,7 @@ def test_the_short_host_follows_the_mail_drops_order(tmp_path):
     mail_dir = host(home, op_mod.MAIL_SETTINGS_TOOL)
     mail_dir.mkdir(parents=True, exist_ok=True)
     assert op_mod.short_host({}, lambda: "Box7.lan") == "box7"
-    (mail_dir / "mail.json").write_text(json.dumps({"host": " Studio "}))
+    (mail_dir / "mail.json").write_text(json.dumps({"host": " Studio "}), encoding="utf-8")
     assert op_mod.short_host({}, lambda: "box7") == "studio"
     assert op_mod.short_host({"SESSION_MAIL_HOST": "Older"}) == "older"
     assert op_mod.short_host({"SESSIONMAIL_HOST": "Newer",
@@ -253,7 +253,7 @@ def test_the_short_host_follows_the_mail_drops_order(tmp_path):
 def test_a_bad_mail_host_setting_falls_back_to_the_hostname(raw):
     mail_dir = host(Path(os.environ["HOME"]), op_mod.MAIL_SETTINGS_TOOL)
     mail_dir.mkdir(parents=True, exist_ok=True)
-    (mail_dir / "mail.json").write_text(raw)
+    (mail_dir / "mail.json").write_text(raw, encoding="utf-8")
     assert op_mod.short_host({}, lambda: "box7.lan") == "box7"
 
 

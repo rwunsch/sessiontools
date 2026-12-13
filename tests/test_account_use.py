@@ -95,7 +95,7 @@ class World:
         for name, email, token in (("a", "ai@example.com", self.old),
                                    ("c", "carol@example.com", self.token)):
             path = self.tokens / name
-            path.write_text(token + "\n")
+            path.write_text(token + "\n", encoding="utf-8")
             path.chmod(0o600)
             registry.add(reg.make_account(name, email, [f"file:{path}"],
                                           reg.fingerprint(token) if register_fp else None))
@@ -155,7 +155,7 @@ class World:
                 assert self.token.encode() not in data, f"token leaked into {path}"
                 assert hexed.encode() not in data, f"token hex leaked into {path}"
         if self.ledger.exists():
-            body = self.ledger.read_text()
+            body = self.ledger.read_text(encoding="utf-8")
             for token in (self.token, self.old):
                 assert reg.fingerprint(token) not in body
 
@@ -185,7 +185,7 @@ def test_use_writes_verifies_and_ledgers(world, capsys):
     assert backup.name == "20301208T123456Z.json"
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     assert stat.S_IMODE(backup.parent.stat().st_mode) == 0o700
-    [line] = world.ledger.read_text().splitlines()
+    [line] = world.ledger.read_text(encoding="utf-8").splitlines()
     assert json.loads(line) == {"at": "2030-12-08T12:34:56+00:00", "from": "a", "to": "c",
                                 "by": "session:test-sid", "witness": "carol",
                                 "backup": str(backup), "route": "keychain"}
@@ -246,7 +246,7 @@ def test_already_on_name_exits_0_with_no_write_no_backup_no_ledger(world, capsys
 def test_a_second_use_appends_a_second_ledger_row_and_backup(world, capsys):
     assert world.run() == 0
     assert world.run("a") == 0
-    rows = [json.loads(line) for line in world.ledger.read_text().splitlines()]
+    rows = [json.loads(line) for line in world.ledger.read_text(encoding="utf-8").splitlines()]
     assert [(row["from"], row["to"]) for row in rows] == [("a", "c"), ("c", "a")]
     assert {path.name for path in world.backups()} == {   # same second: `-2` suffix
         "20301208T123456Z.json", "20301208T123456Z-2.json"}
@@ -263,7 +263,7 @@ def test_from_is_unknown_when_the_host_item_is_not_in_the_registry(world, capsys
     stranger = synthetic_token()
     world.keychain = kc.FakeKeychain(world.item_for(stranger))
     assert world.run() == 0
-    assert json.loads(world.ledger.read_text())["from"] == "unknown"
+    assert json.loads(world.ledger.read_text(encoding="utf-8"))["from"] == "unknown"
     assert stranger not in world.text()
     world.assert_no_leak(capsys)
 
@@ -439,7 +439,7 @@ def test_a_preflight_that_raises_anything_exits_4_without_its_text(world, capsys
 
 
 def test_a_source_holding_another_token_than_registered_exits_4(world, capsys):
-    (world.tokens / "c").write_text(synthetic_token() + "\n")
+    (world.tokens / "c").write_text(synthetic_token() + "\n", encoding="utf-8")
     assert world.run() == 4
     assert "fingerprints differ" in world.err.getvalue()
     assert world.preflights == []
@@ -477,7 +477,7 @@ def test_a_current_item_with_no_claudeaioauth_exits_5_untouched(world, capsys):
 
 
 def test_a_backup_that_cannot_be_written_exits_5_untouched(world, capsys):
-    (world.cfg / u.BACKUP_DIR).write_text("not a dir")
+    (world.cfg / u.BACKUP_DIR).write_text("not a dir", encoding="utf-8")
     assert world.run() == 5
     assert "backup to" in world.err.getvalue()
     world.assert_untouched()
@@ -512,7 +512,7 @@ def test_a_backup_that_reads_back_wrong_exits_5_untouched(world, capsys, monkeyp
 
 def test_an_unprivate_ledger_exits_5_before_any_write(world, capsys):
     world.cfg.mkdir(parents=True, exist_ok=True)
-    world.ledger.write_text("")
+    world.ledger.write_text("", encoding="utf-8")
     world.ledger.chmod(0o644)
     assert world.run() == 5
     assert world.err.getvalue() == (f"session account use: ledger {world.ledger} refused: "
@@ -848,7 +848,7 @@ def _note(world) -> str:
 
 def test_the_keychain_plan_says_the_display_profile_is_not_changed(world, capsys):
     (world.home / ".claude.json").write_text(json.dumps(
-        {"oauthAccount": {"emailAddress": "ai@example.com", "accountUuid": "uuid-NOT-SHOWN"}}))
+        {"oauthAccount": {"emailAddress": "ai@example.com", "accountUuid": "uuid-NOT-SHOWN"}}), encoding="utf-8")
     before = (world.home / ".claude.json").read_bytes()
     assert world.run(yes=False) == 3
     assert _note(world) == (
@@ -869,7 +869,7 @@ def test_the_keychain_plan_with_no_profile_says_it_names_none(world, capsys):
 
 
 def test_the_keychain_plan_with_an_unreadable_profile_says_why(world, capsys):
-    (world.home / ".claude.json").write_text("{oops")
+    (world.home / ".claude.json").write_text("{oops", encoding="utf-8")
     assert world.run(yes=False) == 3
     assert _note(world).startswith("  note:    ~/.claude.json could not be read: not JSON "
                                    "(Claude's")

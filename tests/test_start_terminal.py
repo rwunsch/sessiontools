@@ -137,7 +137,7 @@ def test_a_typed_print_flag_launches_with_no_terminal(tmp_path):
     result, record, _work = launch_e2e(tmp_path, "scout", "--print", "hello",
                                        terminal=False)
     assert result.returncode == 0, result.stderr
-    argv = (record / "argv").read_text().split("\0")[:-1]
+    argv = (record / "argv").read_text(encoding="utf-8").split("\0")[:-1]
     assert "--print" in argv
 
 

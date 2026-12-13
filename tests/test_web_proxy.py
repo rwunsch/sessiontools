@@ -177,7 +177,7 @@ def test_the_front_door_refuses_a_socket_that_is_not_private():
             unixhttp.private_socket(d / "r" / "talk.sock")
         os.chmod(d / "r", 0o700)
     with short_dir() as d:
-        (d / "plain").write_text("")
+        (d / "plain").write_text("", encoding="utf-8")
         with pytest.raises(SocketRefused, match="not a socket"):
             unixhttp.private_socket(d / "plain")
 

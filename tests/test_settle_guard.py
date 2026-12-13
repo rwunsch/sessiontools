@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import utime_nofollow, write_text
 from settings_support import host as host_dir
 
 from sessiontools import settle_guard as G
@@ -58,9 +59,7 @@ def env_of(tree: Path, **more: str) -> dict:
 
 
 def w(path: Path, obj) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(obj if isinstance(obj, str) else json.dumps(obj), encoding="utf-8")
-    return path
+    return write_text(path, obj if isinstance(obj, str) else json.dumps(obj))
 
 
 def settle_on(tree: Path, data=None) -> Path:
@@ -313,7 +312,7 @@ def marked_python(tmp_path: Path, real: str = sys.executable) -> tuple[Path, Pat
 
 def starts(mark: Path) -> int:
     try:
-        return len(mark.read_text().split())
+        return len(mark.read_text(encoding="utf-8").split())
     except FileNotFoundError:
         return 0
 
@@ -359,7 +358,7 @@ def age(tree: Path, seconds: float = 30) -> None:
     then = time.time() - seconds
     for dirpath, dirs, files in os.walk(tree):
         for name in dirs + files:
-            os.utime(Path(dirpath, name), (then, then), follow_symlinks=False)
+            utime_nofollow(Path(dirpath, name), (then, then))
 
 
 def test_settle_off_through_the_shim_is_silent_and_then_starts_no_python(tree):
@@ -418,7 +417,7 @@ def test_the_batch_entry_is_unchanged_by_the_verb(armed):
 # --- criterion 2: hooks.json registers it and says what it does -------------------
 
 def test_hooks_json_registers_the_guard_on_auto_precompact():
-    spec = json.loads(HOOKS.read_text())["hooks"]["PreCompact"]
+    spec = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PreCompact"]
     assert spec == [{"matcher": "auto", "hooks": [{
         "type": "command",
         "command": '"${CLAUDE_PLUGIN_ROOT}/hooks/settle-hook" precompact',
@@ -426,7 +425,7 @@ def test_hooks_json_registers_the_guard_on_auto_precompact():
 
 
 def test_hooks_json_says_what_the_guard_does():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     for word in ("PreCompact", "settle-hook precompact", "idleCompaction: false",
                  "trigger: auto", "BELOW", "whole context", "exit 2", "MANUAL", "settle: null",
                  "unknown point", "UNMEASURED", "sessiontools.settle_guard"):
@@ -437,4 +436,4 @@ def test_the_guard_says_nothing_about_who_the_session_is():
     """As the alert (test_settle): any session whose settings set it."""
     import re
     forbidden = re.compile(r"TM_AGENT_ADDRESS|\b(?:role|seat|crew)s?\b", re.IGNORECASE)
-    assert [line for line in MODULE.read_text().splitlines() if forbidden.search(line)] == []
+    assert [line for line in MODULE.read_text(encoding="utf-8").splitlines() if forbidden.search(line)] == []

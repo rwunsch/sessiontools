@@ -47,7 +47,7 @@ def pin(home: Path, value) -> None:
 
 def put(claude: Path, text: str) -> Path:
     p = claude / "settings.json"
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -252,7 +252,7 @@ def test_enforce_puts_model_back_and_prints_the_log_line(home, claude, capsys):
     assert (code, err) == (0, "")
     [backup] = dm.backups()
     assert out == f'default-model: model "sonnet" -> "opus" in {p} (backup {backup})\n'
-    assert p.read_text() == SAMPLE.replace('"sonnet"', '"opus"')
+    assert p.read_text(encoding="utf-8") == SAMPLE.replace('"sonnet"', '"opus"')
     assert backup.read_bytes() == old
 
 
@@ -271,7 +271,7 @@ def test_enforce_inserts_a_missing_key(home, claude, capsys):
     p = put(claude, '{\n  "theme": "dark"\n}\n')
     code, out, _ = run(capsys, "enforce")
     assert code == 0 and 'model absent -> "opus"' in out
-    assert p.read_text() == '{\n  "model": "opus",\n  "theme": "dark"\n}\n'
+    assert p.read_text(encoding="utf-8") == '{\n  "model": "opus",\n  "theme": "dark"\n}\n'
 
 
 def test_enforce_dry_run_prints_the_plan_and_writes_nothing(home, claude, capsys):

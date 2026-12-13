@@ -187,7 +187,7 @@ def test_render_is_two_space_json_with_one_newline():
 
 def test_write_makes_the_folder_and_a_0644_file():
     target = sf.write(rec())
-    assert target == sf.path("example") and json.loads(target.read_text()) == rec()
+    assert target == sf.path("example") and json.loads(target.read_text(encoding="utf-8")) == rec()
     assert oct(target.stat().st_mode & 0o777) == "0o644"
 
 
@@ -223,7 +223,7 @@ def test_no_partial_file_is_ever_visible(monkeypatch):
     monkeypatch.setattr(sf.os, "fsync", fsync)
     sf.write(rec(enabled=True))
     assert looks == [old]
-    assert json.loads(target.read_text())["enabled"] is True
+    assert json.loads(target.read_text(encoding="utf-8"))["enabled"] is True
 
 
 @pytest.mark.parametrize("where", ["write", "fsync", "replace"])
@@ -269,23 +269,23 @@ def test_a_failed_write_leaves_the_previous_file_intact(monkeypatch, where):
 def test_a_hand_edited_or_broken_file_is_replaced_whole():
     target = sf.path("example")
     target.parent.mkdir(parents=True)
-    target.write_text('{"service": 1, "extra": "kept?"')                # not JSON
+    target.write_text('{"service": 1, "extra": "kept?"', encoding="utf-8")                # not JSON
     sf.write(rec())
-    assert json.loads(target.read_text()) == rec()
-    target.write_text(json.dumps({**rec(), "extra": "by hand"}))
+    assert json.loads(target.read_text(encoding="utf-8")) == rec()
+    target.write_text(json.dumps({**rec(), "extra": "by hand"}), encoding="utf-8")
     sf.write(rec())
-    assert "extra" not in json.loads(target.read_text())
+    assert "extra" not in json.loads(target.read_text(encoding="utf-8"))
 
 
 def test_a_symlink_is_replaced_not_followed(tmp_path):
     elsewhere = tmp_path / "elsewhere.json"
-    elsewhere.write_text("untouched\n")
+    elsewhere.write_text("untouched\n", encoding="utf-8")
     target = sf.path("example")
     target.parent.mkdir(parents=True)
     target.symlink_to(elsewhere)
     sf.write(rec())
-    assert not target.is_symlink() and json.loads(target.read_text()) == rec()
-    assert elsewhere.read_text() == "untouched\n"
+    assert not target.is_symlink() and json.loads(target.read_text(encoding="utf-8")) == rec()
+    assert elsewhere.read_text(encoding="utf-8") == "untouched\n"
 
 
 # --- declare and read ------------------------------------------------------------------
@@ -330,7 +330,7 @@ def test_a_failed_declare_gives_the_line_and_never_raises(monkeypatch):
 
 def test_a_failed_declare_where_the_folder_cannot_be_made():
     settings.services_dir().parent.mkdir(parents=True)
-    settings.services_dir().write_text("a file where the folder goes\n")
+    settings.services_dir().write_text("a file where the folder goes\n", encoding="utf-8")
     lines, ok = sf.declare(rec(), dry_run=False)
     assert not ok and lines[0].startswith(f"service could not write {sf.path('example')}: ")
 
@@ -339,18 +339,18 @@ def test_read_never_raises():
     assert sf.read("example") is None                                   # absent
     target = sf.path("example")
     target.parent.mkdir(parents=True)
-    target.write_text("not json")
+    target.write_text("not json", encoding="utf-8")
     assert sf.read("example") is None
-    target.write_text("[1, 2]")
+    target.write_text("[1, 2]", encoding="utf-8")
     assert sf.read("example") is None                                   # not an object
     target.write_bytes(b"\xff\xfe")
     assert sf.read("example") is None
-    target.write_text(sf.render(rec()))
+    target.write_text(sf.render(rec()), encoding="utf-8")
     assert sf.read("example") == rec()
 
 
 def test_the_module_imports_nothing_heavier_than_settings():
-    src = Path(sf.__file__).read_text()
+    src = Path(sf.__file__).read_text(encoding="utf-8")
     imports = [line for line in src.splitlines() if line.startswith(("import ", "from "))]
     assert imports == ["from __future__ import annotations", "import contextlib",
                        "import json", "import os", "import tempfile",

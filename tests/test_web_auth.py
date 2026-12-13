@@ -84,7 +84,7 @@ def test_a_file_readable_by_others_is_refused_never_read(store):
 def test_a_symlinked_file_is_refused(store, tmp_path):
     store.pair()
     elsewhere = tmp_path / "elsewhere.json"
-    elsewhere.write_text('{"sessions": {}}')
+    elsewhere.write_text('{"sessions": {}}', encoding="utf-8")
     os.chmod(elsewhere, 0o600)
     (store.directory / auth.SESSIONS_FILE).symlink_to(elsewhere)
     with pytest.raises(AuthError, match="not a regular file"):
@@ -94,7 +94,7 @@ def test_a_symlinked_file_is_refused(store, tmp_path):
 def test_a_malformed_sessions_file_is_refused(store):
     store.ensure()
     path = store.directory / auth.SESSIONS_FILE
-    path.write_text('{"sessions": {"abc": {"expires": "soon"}}}')
+    path.write_text('{"sessions": {"abc": {"expires": "soon"}}}', encoding="utf-8")
     os.chmod(path, 0o600)
     with pytest.raises(AuthError, match="not a sessions file"):
         store.sessions()
@@ -109,7 +109,7 @@ def test_a_malformed_sessions_file_is_refused(store):
 def test_a_malformed_pair_file_is_refused(store, bad):
     store.ensure()
     path = store.directory / auth.PAIR_FILE
-    path.write_text(json.dumps(bad))
+    path.write_text(json.dumps(bad), encoding="utf-8")
     os.chmod(path, 0o600)
     with pytest.raises(AuthError, match="not a pair file"):
         store.login("ABCDEFGH")
@@ -121,7 +121,7 @@ def test_a_code_is_8_base32_characters_and_only_its_hash_is_stored(store):
     got = store.pair()
     assert len(got.code) == 8 and set(got.code) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
     assert got.expires == int(T0) + auth.CODE_TTL == int(T0) + 600
-    data = json.loads((store.directory / auth.PAIR_FILE).read_text())
+    data = json.loads((store.directory / auth.PAIR_FILE).read_text(encoding="utf-8"))
     assert data == {"hash": hashlib.sha256(got.code.encode()).hexdigest(),
                     "expires": got.expires, "tries": 0}
     for name, raw in _files(store).items():
@@ -182,7 +182,7 @@ def test_a_refusal_never_carries_the_code(store):
 def test_a_session_is_stored_only_as_its_hash(store):
     token = store.login(store.pair().code)
     assert len(token) >= 43  # 32 random bytes, urlsafe
-    data = json.loads((store.directory / auth.SESSIONS_FILE).read_text())
+    data = json.loads((store.directory / auth.SESSIONS_FILE).read_text(encoding="utf-8"))
     key = hashlib.sha256(token.encode()).hexdigest()
     assert data == {"sessions": {key: {"created": int(T0), "seen": int(T0),
                                        "expires": int(T0) + auth.MAX_AGE,

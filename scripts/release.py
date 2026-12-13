@@ -121,7 +121,7 @@ def set_lock_root(text: str, span: tuple[int, int], version: str, dry: bool) -> 
     old = text[span[0] : span[1]]
     print(f"  ~ {LOCK}: root version {old} -> {version} (textual; nothing resolved)")
     if not dry:
-        LOCK.write_text(text[: span[0]] + version + text[span[1] :])
+        LOCK.write_text(text[: span[0]] + version + text[span[1] :], encoding="utf-8")
 
 
 def mirror(path: Path, version: str) -> tuple[str, str] | None:
@@ -130,7 +130,7 @@ def mirror(path: Path, version: str) -> tuple[str, str] | None:
     Works it out and writes nothing, so a refusal comes before any write."""
     if not path.exists():
         return None
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     new, n = re.subn(r'("version"\s*:\s*")[^"]+(")', r"\g<1>" + version + r"\g<2>", text, count=1)
     if n != 1:
         sys.exit(f"release: no version field in {path} - refusing; nothing was written")
@@ -141,7 +141,7 @@ def stamp(version: str) -> tuple[str, str]:
     """CHANGELOG.md's new text and its report line. Works it out, writes nothing."""
     if not CHANGELOG.exists():
         sys.exit("release: CHANGELOG.md not found - a release without a changelog is refused; nothing was written")
-    text = CHANGELOG.read_text()
+    text = CHANGELOG.read_text(encoding="utf-8")
     if "## [Unreleased]" not in text:
         sys.exit("release: CHANGELOG.md has no '## [Unreleased]' section - nothing to stamp; nothing was written")
     today = datetime.now().astimezone().date().isoformat()
@@ -168,8 +168,8 @@ def main() -> None:
         sys.exit(f"release: tag {tag} already exists - refusing; nothing was written")
     if not LOCK.exists():
         sys.exit(f"release: {LOCK} not found - the release records its version there; nothing was written")
-    lock = LOCK.read_text()
-    span = lock_root(lock, tomllib.loads(PYPROJECT.read_text())["project"]["name"])
+    lock = LOCK.read_text(encoding="utf-8")
+    span = lock_root(lock, tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["name"])
     edits = [(p, m) for p in (PLUGIN, MARKET) if (m := mirror(p, version)) is not None]
     edits.append((CHANGELOG, stamp(version)))
     if not dry:
@@ -180,7 +180,7 @@ def main() -> None:
     for path, (new, report) in edits:
         print(report)
         if not dry:
-            path.write_text(new)
+            path.write_text(new, encoding="utf-8")
     files = [str(PYPROJECT), str(LOCK), *(str(p) for p, _ in edits)]
     sh("git", "add", "--", *files, dry=dry)
     sh("git", "commit", "-m", f"chore: release {tag}", dry=dry)

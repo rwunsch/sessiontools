@@ -58,7 +58,7 @@ def linux_boot(tmp_path, monkeypatch):
     raising=False: the regression test must fail on its ASSERT, not on a
     missing name, against code from before the Linux encoding was read."""
     stat = tmp_path / "stat"
-    stat.write_text(f"cpu  1 2 3 4\nintr 5\nbtime {LINUX_BOOT}\nprocesses 6\n")
+    stat.write_text(f"cpu  1 2 3 4\nintr 5\nbtime {LINUX_BOOT}\nprocesses 6\n", encoding="utf-8")
     monkeypatch.setattr(procs, "PROC_STAT", str(stat), raising=False)
     monkeypatch.setattr(procs, "clock_ticks", lambda: 100, raising=False)
     return stat
@@ -107,7 +107,7 @@ def test_digits_too_long_for_a_start_are_none_not_a_crash(linux_boot, digits):
 def test_ticks_without_a_boot_time_are_not_live(tmp_path, monkeypatch, stat):
     path = tmp_path / "stat"
     if stat is not None:
-        path.write_text(stat)
+        path.write_text(stat, encoding="utf-8")
     monkeypatch.setattr(procs, "PROC_STAT", str(path))
     assert procs.boot_time() is None
     assert procs.parse_start(str(LINUX_TICKS)) is None

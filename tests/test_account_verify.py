@@ -108,7 +108,7 @@ class World:
         registry = reg.Registry()
         for name, email in (("a", "ai@example.com"), ("c", "carol@example.com")):
             path = self.tokens_dir / name
-            path.write_text(self.tokens[name] + "\n")
+            path.write_text(self.tokens[name] + "\n", encoding="utf-8")
             path.chmod(0o600)
             registry.add(reg.make_account(name, email, [f"file:{path}"],
                                           reg.fingerprint(self.tokens[name])))
@@ -138,7 +138,7 @@ class World:
 
     def token_file(self, holder: str = "a") -> Path:
         path = self.tokens_dir / "host-oauth"
-        path.write_text(self.tokens[holder] + "\n")
+        path.write_text(self.tokens[holder] + "\n", encoding="utf-8")
         path.chmod(0o600)
         write_session_settings(self.home, {"account": {"token_file": str(path)}})
         self.keychain = kc.FakeKeychain(None)
@@ -464,7 +464,7 @@ def test_a_name_with_no_source_that_resolves_is_exit_4(world):
 
 def test_a_refused_registry_is_exit_5(world):
     path = reg.default_path(world.home)
-    path.write_text("{not json")
+    path.write_text("{not json", encoding="utf-8")
     assert world.verify() == 5
     assert world.stub.calls == []
 

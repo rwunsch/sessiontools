@@ -149,9 +149,9 @@ class Passage:
         self.store = home / "scratch-passage" / "store"
         self.log = stub_dir.parent / "passage-calls"
         self.modes = stub_dir.parent / "passage-mode"
-        self.log.write_text("")
+        self.log.write_text("", encoding="utf-8")
         stub = stub_dir / "passage"
-        stub.write_text(PASSAGE_STUB % {"log": self.log, "modes": self.modes})
+        stub.write_text(PASSAGE_STUB % {"log": self.log, "modes": self.modes}, encoding="utf-8")
         stub.chmod(0o755)
         monkeypatch.setenv("PASSAGE_DIR", str(self.store))
         monkeypatch.setenv("PATH", f"{stub_dir}{os.pathsep}{os.environ['PATH']}")
@@ -162,13 +162,13 @@ class Passage:
                        capture_output=True, check=True)
 
     def mode(self, mode: str) -> None:
-        self.modes.write_text(mode)
+        self.modes.write_text(mode, encoding="utf-8")
 
     def calls(self) -> list[str]:
-        return self.log.read_text().splitlines()
+        return self.log.read_text(encoding="utf-8").splitlines()
 
     def forget(self) -> None:
-        self.log.write_text("")
+        self.log.write_text("", encoding="utf-8")
 
 
 @pytest.fixture
@@ -212,7 +212,7 @@ def test_passage_and_age_are_walled_off_for_every_test():
     for name in ("passage", "age"):
         found = shutil.which(name)
         assert found and os.path.realpath(found).startswith(wall), found
-        with open(found) as handle:
+        with open(found, encoding="utf-8") as handle:
             assert "walled off in tests" in handle.read()
 
 
@@ -274,7 +274,7 @@ def test_a_folder_never_resolves_to_its_own_name(passage):
 def test_a_ref_that_is_not_an_entry_inside_the_store_is_refused(passage, ref):
     outside = passage.store.parent / "outside.age"
     outside.parent.mkdir(parents=True, exist_ok=True)
-    outside.write_text("not an entry\n")
+    outside.write_text("not an entry\n", encoding="utf-8")
     with pytest.raises(SecretError, match="refused: not an entry name inside the store"):
         secrets.passage_backend(ref)
     assert passage.calls() == []
@@ -423,7 +423,7 @@ def test_a_launch_says_age_may_wait_before_passage_runs(passage, tmp_path):
     record, vbin, work = tmp_path / "record", tmp_path / "vbin", tmp_path / "work"
     for path in (record, vbin, work):
         path.mkdir()
-    (vbin / "claude").write_text(VENDOR_RECORDS)
+    (vbin / "claude").write_text(VENDOR_RECORDS, encoding="utf-8")
     (vbin / "claude").chmod(0o755)
     root = make_agents_root(
         tmp_path, front_matter=f"environment:\n  secrets:\n    GH_TOKEN: passage:{ENTRY}\n")
@@ -435,14 +435,14 @@ def test_a_launch_says_age_may_wait_before_passage_runs(passage, tmp_path):
         result = subprocess.run(at_a_terminal("scout", "hello"), stdout=subprocess.PIPE,
                                 stderr=err, text=True, timeout=TIMEOUT_S, cwd=str(work),
                                 env=env, check=False)
-    stderr = stderr_file.read_text()
+    stderr = stderr_file.read_text(encoding="utf-8")
     assert result.returncode == 0, stderr
     assert passage.calls() == [f"passage show {ENTRY}"]
-    at_show = Path(f"{stderr_file}.at-show").read_text()
+    at_show = Path(f"{stderr_file}.at-show").read_text(encoding="utf-8")
     assert TOUCH_NOTICE in at_show, "passage ran before the launch said age may wait"
     assert stderr.count(TOUCH_NOTICE) == 1
     assert "secret: GH_TOKEN loaded from passage" in result.stdout
-    assert (record / "token").read_text() == token
+    assert (record / "token").read_text(encoding="utf-8") == token
     for text in (result.stdout, stderr, at_show):
         assert token not in text
 
@@ -485,7 +485,7 @@ def test_the_entry_new_names_resolves_as_a_passage_source(passage, prefix, capsy
         folder = host(home, "session")
         folder.mkdir(parents=True)
         (folder / "session.json").write_text(
-            json.dumps({"account": {"passage_prefix": prefix}}))
+            json.dumps({"account": {"passage_prefix": prefix}}), encoding="utf-8")
     entry = nw.entry_for("new@example.com", nw.entry_prefix(home=home))
     assert entry == f"{prefix or nw.DEFAULT_PREFIX}/new@example.com"
     token = synthetic_token()

@@ -83,7 +83,7 @@ def taught_verbs(text: str) -> list[str]:
 
 
 def test_the_skill_is_named_session_and_says_when_to_use_it():
-    fm = front_matter(SKILL.read_text())
+    fm = front_matter(SKILL.read_text(encoding="utf-8"))
     assert fm["name"] == "session"
     assert "Use when" in fm["description"]
 
@@ -92,7 +92,7 @@ def test_the_skill_teaches_exactly_the_verbs_session_lists():
     """Every verb but the HELD ones, exactly and in order (ST-2 do-003:
     ruling B)."""
     live = [verb for verb, _ in cli.VERBS if verb not in HELD]
-    taught = taught_verbs(SKILL.read_text())
+    taught = taught_verbs(SKILL.read_text(encoding="utf-8"))
     assert taught[:len(live)] == live, (taught, live)
     # Anything after them is the "not here" list, and says so.
     for verb in taught[len(live):]:
@@ -105,7 +105,7 @@ def test_a_held_verb_is_a_live_verb_the_skill_never_names():
     form, not the bare word, because a held verb can also be an ordinary
     word the skill must use: `agent` is a `get` prop and the skill says
     "launch an agent"."""
-    text = SKILL.read_text()
+    text = SKILL.read_text(encoding="utf-8")
     taught = taught_verbs(text)
     for verb, why in HELD.items():
         assert why, verb
@@ -116,7 +116,7 @@ def test_a_held_verb_is_a_live_verb_the_skill_never_names():
 
 
 def test_a_disabled_or_retired_verb_is_only_named_as_not_here():
-    text = SKILL.read_text()
+    text = SKILL.read_text(encoding="utf-8")
     # The section's own heading, not the words: the description says "is
     # not here" too, and splitting there left the whole body in the tail,
     # unguarded (R9 review, M1).
@@ -133,7 +133,7 @@ def test_a_disabled_or_retired_verb_is_only_named_as_not_here():
 
 
 def test_the_props_it_names_are_the_props_get_lists():
-    text = SKILL.read_text()
+    text = SKILL.read_text(encoding="utf-8")
     line = re.search(r"The props are (.+?)\.\s", text, re.DOTALL)
     assert line, "the get bullet no longer lists the props"
     named = re.findall(r"[a-z_]+", line.group(1).replace(" and ", ", "))
@@ -165,7 +165,7 @@ def _skill_tokens(path: Path) -> tuple[int | None, str]:
 
 def _check_fold(path: Path) -> None:
     """The fold check: the line cap everywhere, the token cap where `skill` can count."""
-    assert len(path.read_text().splitlines()) <= FOLD_LINES
+    assert len(path.read_text(encoding="utf-8").splitlines()) <= FOLD_LINES
     tokens, why = _skill_tokens(path)
     if tokens is None:
         pytest.skip(f"cannot measure the fold's token cap: {why}")
@@ -179,14 +179,14 @@ def test_the_skill_fits_the_fold():
 def _fake_skill(tmp_path: Path, monkeypatch, body: str) -> None:
     """Put a `skill` script running `body` alone on PATH."""
     exe = tmp_path / "skill"
-    exe.write_text(f"#!/bin/sh\n{body}\n")
+    exe.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
 
 
 def _doc(tmp_path: Path) -> Path:
     doc = tmp_path / "SKILL.md"
-    doc.write_text("# a skill\n")
+    doc.write_text("# a skill\n", encoding="utf-8")
     return doc
 
 
@@ -232,7 +232,7 @@ def test_the_line_cap_holds_even_when_the_counter_is_missing(tmp_path, monkeypat
     bare.mkdir()
     monkeypatch.setenv("PATH", str(bare))
     long = tmp_path / "LONG.md"
-    long.write_text("x\n" * (FOLD_LINES + 1))
+    long.write_text("x\n" * (FOLD_LINES + 1), encoding="utf-8")
     with pytest.raises(AssertionError):
         _check_fold(long)
 
@@ -240,7 +240,7 @@ def test_the_line_cap_holds_even_when_the_counter_is_missing(tmp_path, monkeypat
 def test_the_skill_links_every_reference_and_each_link_resolves():
     """Progressive disclosure: SKILL.md points at each page under references/,
     and every references/ link it holds is a page that exists."""
-    text = SKILL.read_text()
+    text = SKILL.read_text(encoding="utf-8")
     linked = set(re.findall(r"\]\((references/[^)#\s]+)\)", text))
     shipped = {f"references/{p.name}" for p in REFERENCES.glob("*.md")}
     assert shipped, "skills/session/references/ ships no pages"
@@ -258,7 +258,7 @@ def _context_help(capsys) -> str:
 def test_every_flag_the_context_reference_names_is_in_its_help(capsys):
     """A flag the page teaches that `session context --help` lacks is prose
     drift: the reference names only flags the verb has."""
-    text = CONTEXT_REF.read_text()
+    text = CONTEXT_REF.read_text(encoding="utf-8")
     named = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", text))
     assert {"--parts", "--startup", "--boot", "--hooks", "--tools", "--json"} <= named, named
     helped = _context_help(capsys)
@@ -268,7 +268,7 @@ def test_every_flag_the_context_reference_names_is_in_its_help(capsys):
 
 def test_the_context_reference_teaches_band_as_the_code_has_it():
     """The key, its default and the band values are band.py's, word for word."""
-    text = CONTEXT_REF.read_text()
+    text = CONTEXT_REF.read_text(encoding="utf-8")
     assert f"`{band.NEAR_KEY}`" in text
     # The canonical statement, not the worked example that repeats the number.
     flat = " ".join(text.split())
@@ -281,9 +281,9 @@ def test_the_context_reference_teaches_band_as_the_code_has_it():
 
 def test_the_plugin_version_is_the_package_version():
     """scripts/release.py mirrors pyproject's version into both files."""
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    plugin = json.loads(PLUGIN.read_text())
-    market = json.loads(MARKET.read_text())
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    plugin = json.loads(PLUGIN.read_text(encoding="utf-8"))
+    market = json.loads(MARKET.read_text(encoding="utf-8"))
     assert plugin["name"] == "sessiontools" and plugin["version"] == version
     assert market["metadata"]["version"] == version
     (entry,) = market["plugins"]

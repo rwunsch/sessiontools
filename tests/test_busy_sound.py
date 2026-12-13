@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 import pytest
-from platform_support import mkdirs
+from platform_support import mkdirs, mkfifo
 from settings_support import host
 
 from sessiontools import busy
@@ -53,7 +53,7 @@ def gone(pid: int) -> bool:
 
 def pids(mark: Path) -> list[int]:
     try:
-        return [int(x) for x in mark.read_text().split()]
+        return [int(x) for x in mark.read_text(encoding="utf-8").split()]
     except FileNotFoundError:
         return []
 
@@ -66,7 +66,7 @@ class Rig:
         self.session = root / ".session" / "sessions" / SID
         self.session.mkdir(parents=True)
         self.wav = root / "dance.wav"
-        self.wav.write_text("RIFF")
+        self.wav.write_text("RIFF", encoding="utf-8")
         self.mark = root / "played"
         # Every mark a fake player writes to: teardown kills each pid in each.
         self.marks: list[Path] = [self.mark]
@@ -76,18 +76,18 @@ class Rig:
         # `player MARK FILE` by the seam tests, and as `afplay FILE` (on PATH)
         # by the shim tests, so it writes to a fixed mark either way.
         self.player = self.bin / "afplay"
-        self.player.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexec sleep 30\n')
+        self.player.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexec sleep 30\n', encoding="utf-8")
         self.player.chmod(0o755)
         # Linux's players resolve to the same fake, ahead of the real ones in
         # /usr/bin: an unset `player` on Linux is the first of them on PATH.
         for name in busy.LINUX_PLAYERS:
             (self.bin / name).symlink_to(self.player.name)
         self.short = self.bin / "short-player"
-        self.short.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexit 0\n')
+        self.short.write_text(f'#!/bin/sh\necho $$ >> "{self.mark}"\nexit 0\n', encoding="utf-8")
         self.short.chmod(0o755)
         self.pymark = root / "python-started"
         py = self.bin / "python3"
-        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n')
+        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
         py.chmod(0o755)
         self.slots: list[Path] = []
         # A private mouth dir (the speech guard reads it); made on demand.
@@ -98,8 +98,8 @@ class Rig:
         """The mouth is speaking: `playing.json` beside a `player.pid` that
         names PID (default: this test process, which is alive)."""
         self.mouth.mkdir(exist_ok=True)
-        (self.mouth / "player.pid").write_text(str(pid or os.getpid()))
-        (self.mouth / "playing.json").write_text('{"utt": "x", "session": "s"}')
+        (self.mouth / "player.pid").write_text(str(pid or os.getpid()), encoding="utf-8")
+        (self.mouth / "playing.json").write_text('{"utt": "x", "session": "s"}', encoding="utf-8")
 
     def hush(self) -> None:
         (self.mouth / "playing.json").unlink(missing_ok=True)
@@ -123,7 +123,7 @@ class Rig:
         block.update(busy_keys)
         path = self.session / "settings" / "sounds.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"enabled": True, "busy": block}))
+        path.write_text(json.dumps({"enabled": True, "busy": block}), encoding="utf-8")
         return path
 
     def env(self, **extra) -> dict:
@@ -141,7 +141,7 @@ class Rig:
 
     def python_runs(self) -> int:
         try:
-            return len(self.pymark.read_text().split())
+            return len(self.pymark.read_text(encoding="utf-8").split())
         except FileNotFoundError:
             return 0
 
@@ -181,7 +181,7 @@ def silent(result: subprocess.CompletedProcess) -> None:
 def test_play_at_zero_starts_at_once_with_no_payload_settings_or_hook(rig):
     slot = rig.slot("unread")
     token = busy.play(slot, rig.wav, 0, player=(str(rig.short),))
-    assert token and (slot / "token").read_text() == token
+    assert token and (slot / "token").read_text(encoding="utf-8") == token
     assert until(lambda: pids(rig.mark)), "the player never started"
     assert busy.stop(slot) is True
     assert not (slot / "token").exists() and not (slot / "pgid").exists()
@@ -192,7 +192,7 @@ def test_stop_kills_the_player_mid_sound(rig):
     busy.play(slot, rig.wav, 0, player=(str(rig.player),))
     assert until(lambda: pids(rig.mark))
     player = pids(rig.mark)[0]
-    waiter = int((slot / "pgid").read_text().split()[0])
+    waiter = int((slot / "pgid").read_text(encoding="utf-8").split()[0])
     assert not gone(player)
     assert busy.stop(slot) is True
     assert until(lambda: gone(player)), "the player outlived stop"
@@ -231,7 +231,7 @@ def test_a_sound_that_played_out_leaves_the_slot_armed_until_stop(rig):
     slot = rig.slot("unread")
     busy.play(slot, rig.wav, 0, player=(str(rig.short),))
     assert until(lambda: pids(rig.mark))
-    waiter = int((slot / "pgid").read_text().split()[0])
+    waiter = int((slot / "pgid").read_text(encoding="utf-8").split()[0])
     assert until(lambda: gone(waiter))
     assert (slot / "token").exists(), "a played-out sound freed its slot: a batch would replay it"
     assert busy.play(slot, rig.wav, 0, player=(str(rig.short),)) is None
@@ -282,7 +282,7 @@ def test_play_never_makes_the_session_dir(tmp_path):
 def test_the_stale_token_a_waiter_for_batch_a_stays_silent_in_batch_b(rig):
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("bbbbbbbbbbbbbbbb")
+    (slot / "token").write_text("bbbbbbbbbbbbbbbb", encoding="utf-8")
     assert busy.wait(slot, "aaaaaaaaaaaaaaaa", 0, rig.wav, None, (str(rig.short),)) == 0
     assert pids(rig.mark) == []
 
@@ -297,7 +297,7 @@ def test_a_waiter_whose_token_is_gone_stays_silent(rig):
 def test_a_waiter_for_a_seat_that_has_gone_stays_silent(rig):
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     dead = subprocess.Popen(["true"])
     dead.wait()
     assert busy.wait(slot, "aaaaaaaaaaaaaaaa", 0, rig.wav, dead.pid, (str(rig.short),)) == 0
@@ -307,7 +307,7 @@ def test_a_waiter_for_a_seat_that_has_gone_stays_silent(rig):
 def test_a_waiter_with_its_token_and_a_live_seat_plays(rig):
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     busy.wait(slot, "aaaaaaaaaaaaaaaa", 0, rig.wav, os.getpid(), (str(rig.short),))
     assert len(pids(rig.mark)) == 1
 
@@ -315,7 +315,7 @@ def test_a_waiter_with_its_token_and_a_live_seat_plays(rig):
 def test_wait_main_reads_the_argv_play_writes_and_an_empty_pid_skips_the_check(rig):
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     assert busy.wait_main([str(slot), "aaaaaaaaaaaaaaaa", "0", str(rig.wav), "",
                            str(rig.short)]) == 0
     assert len(pids(rig.mark)) == 1
@@ -411,12 +411,12 @@ def delay_zero_trial(rig, name: str, hush_after: float) -> tuple[float, float]:
     guarded sound started, and how long the control took."""
     mark = rig.root / f"played-{name}"
     player = rig.bin / f"player-{name}"
-    player.write_text(f'#!/bin/sh\necho $$ >> "{mark}"\nexec sleep 30\n')
+    player.write_text(f'#!/bin/sh\necho $$ >> "{mark}"\nexec sleep 30\n', encoding="utf-8")
     player.chmod(0o755)
     control_mark = rig.root / f"control-played-{name}"
     ready = rig.root / f"control-ready-{name}"
     control = rig.bin / f"control-player-{name}"
-    control.write_text(f'#!/bin/sh\necho $$ >> "{control_mark}"\nexec sleep 30\n')
+    control.write_text(f'#!/bin/sh\necho $$ >> "{control_mark}"\nexec sleep 30\n', encoding="utf-8")
     control.chmod(0o755)
     rig.marks += [mark, control_mark]
     rig.speak()
@@ -477,7 +477,7 @@ def test_the_mouth_starting_mid_sound_kills_the_player_with_no_replay(rig):
     busy.play(slot, rig.wav, 0, player=(str(rig.player),))
     assert until(lambda: pids(rig.mark))
     player = pids(rig.mark)[0]
-    waiter = int((slot / "pgid").read_text().split()[0])
+    waiter = int((slot / "pgid").read_text(encoding="utf-8").split()[0])
     spoke = time.monotonic()
     rig.speak()
     assert until(lambda: gone(player), timeout=2.0, step=0.005)
@@ -510,9 +510,9 @@ def test_an_unreadable_playing_file_still_counts(rig):
 
 def test_the_file_is_only_stated_never_parsed(rig):
     rig.speak()
-    (rig.mouth / "playing.json").write_text("not json at all {")
+    (rig.mouth / "playing.json").write_text("not json at all {", encoding="utf-8")
     assert busy.mouth_speaking(rig.mouth) is True
-    (rig.mouth / "playing.json").write_text("")
+    (rig.mouth / "playing.json").write_text("", encoding="utf-8")
     assert busy.mouth_speaking(rig.mouth) is True
 
 
@@ -522,7 +522,7 @@ def test_playing_beside_a_missing_or_bad_player_pid_does_not_count(rig, pid_text
     if pid_text is None:
         (rig.mouth / "player.pid").unlink()
     else:
-        (rig.mouth / "player.pid").write_text(pid_text)
+        (rig.mouth / "player.pid").write_text(pid_text, encoding="utf-8")
     assert busy.mouth_speaking(rig.mouth) is False
 
 
@@ -569,7 +569,7 @@ def not_a_pid_file(rig: Rig, kind: str) -> Path:
     target = rig.root / "elsewhere" / "player.pid" if kind.startswith("link") else pid
     target.parent.mkdir(exist_ok=True)
     if kind.endswith("fifo"):
-        os.mkfifo(target)
+        mkfifo(target)
     else:
         target.mkdir()
     if target != pid:
@@ -614,18 +614,18 @@ def test_a_mouth_reached_through_a_link_to_a_live_pid_still_speaks(rig):
     rig.speak()
     real = rig.root / "elsewhere" / "player.pid"
     real.parent.mkdir()
-    real.write_text(f"{os.getpid()}\n")
+    real.write_text(f"{os.getpid()}\n", encoding="utf-8")
     (rig.mouth / "player.pid").unlink()
     (rig.mouth / "player.pid").symlink_to(real)
     assert busy._pid_live(rig.mouth / "player.pid") is True
     assert busy.mouth_speaking(rig.mouth) is True
-    real.write_text(str(rig.dead_pid()))
+    real.write_text(str(rig.dead_pid()), encoding="utf-8")
     assert busy.mouth_speaking(rig.mouth) is False
 
 
 def test_any_sessions_speech_counts(rig):
     rig.speak()
-    (rig.mouth / "playing.json").write_text(json.dumps({"session": "someone-else"}))
+    (rig.mouth / "playing.json").write_text(json.dumps({"session": "someone-else"}), encoding="utf-8")
     assert busy.mouth_speaking(rig.mouth) is True
 
 
@@ -633,7 +633,7 @@ def test_a_waiter_held_off_by_speech_still_ends_when_its_slot_is_stopped(rig):
     rig.speak()
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     done = threading.Event()
 
     def run():
@@ -653,7 +653,7 @@ def test_a_waiter_held_off_by_speech_ends_when_its_seat_goes(rig):
     rig.speak()
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     seat = subprocess.Popen(["sleep", "30"])
     done = threading.Event()
 
@@ -679,7 +679,7 @@ def test_wait_takes_an_injected_mouth_over_the_env(rig, tmp_path, monkeypatch):
     rig.speak()                                     # the rig's mouth speaks
     slot = rig.slot("busy")
     slot.mkdir(parents=True)
-    (slot / "token").write_text("aaaaaaaaaaaaaaaa")
+    (slot / "token").write_text("aaaaaaaaaaaaaaaa", encoding="utf-8")
     clock = iter([0.0, 0.0, 0.05, 0.1, 0.15, 0.2])
     slept: list[float] = []
 
@@ -699,14 +699,14 @@ def _heard(root: Path, kind: str = "lock") -> Path:
     (KIND "lock") or a `heard_*.jsonl` (KIND "jsonl")."""
     d = root / "logs" / "conversations"
     d.mkdir(parents=True, exist_ok=True)
-    (d / ("heard.lock" if kind == "lock" else "heard_2030-06-09.jsonl")).write_text("")
+    (d / ("heard.lock" if kind == "lock" else "heard_2030-06-09.jsonl")).write_text("", encoding="utf-8")
     return root
 
 
 def _bare(root: Path) -> Path:
     """ROOT exists, down to its conversations dir, but holds no heard log."""
     (root / "logs" / "conversations").mkdir(parents=True, exist_ok=True)
-    (root / "logs" / "conversations" / "other.txt").write_text("")
+    (root / "logs" / "conversations" / "other.txt").write_text("", encoding="utf-8")
     return root
 
 
@@ -1096,7 +1096,7 @@ def test_the_shim_arms_returns_at_once_and_the_waiter_is_detached(rig):
     silent(result)
     assert elapsed < 2.0, f"arm took {elapsed:.2f}s: it waited for the delay"
     assert (rig.busy / "token").exists()
-    waiter = int((rig.busy / "pgid").read_text().split()[0])
+    waiter = int((rig.busy / "pgid").read_text(encoding="utf-8").split()[0])
     pgid = subprocess.run(["ps", "-o", "pgid=", "-p", str(waiter)],
                           capture_output=True, text=True, check=False).stdout.strip()
     assert pgid == str(waiter), "the waiter is not its own process-group leader"
@@ -1152,7 +1152,7 @@ def test_with_the_turn_mark_on_the_sound_still_arms_and_ends(rig):
     """The mark reads the payload first when it must; the sound's python gets
     the same bytes."""
     rig.settings(delay=0.2)
-    (rig.session / "turn-ended").write_text('{"v": 1, "at": 1.0}\n')
+    (rig.session / "turn-ended").write_text('{"v": 1, "at": 1.0}\n', encoding="utf-8")
     silent(rig.shim("arm", SESSIONTOOLS_HOOK_TURN="on"))
     assert not (rig.session / "turn-ended").exists()
     assert until(lambda: pids(rig.mark))
@@ -1245,7 +1245,7 @@ def test_a_host_layer_switch_on_is_heard_mid_session(rig):
     hostfile = host(rig.root, "sounds") / "sounds.json"
     hostfile.parent.mkdir(parents=True)
     hostfile.write_text(json.dumps({"enabled": True, "busy": {
-        "auto_arm": True, "file": str(rig.wav), "delay": 30}}))
+        "auto_arm": True, "file": str(rig.wav), "delay": 30}}), encoding="utf-8")
     silent(rig.shim("arm"))
     assert (rig.busy / "token").exists()
     assert not (rig.busy / "off").exists()
@@ -1303,7 +1303,7 @@ def marked_python(rig, name: str) -> tuple[Path, Path]:
     d = rig.root / name
     d.mkdir()
     py = d / "python"
-    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n')
+    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     py.chmod(0o755)
     return py, mark
 
@@ -1311,14 +1311,14 @@ def marked_python(rig, name: str) -> tuple[Path, Path]:
 def fake_session(rig, shebang: str) -> Path:
     """A `session` on the shim's PATH. The shim only reads its first line."""
     tool = rig.bin / "session"
-    tool.write_text(f"{shebang}\nimport sys\nsys.exit('never run')\n")
+    tool.write_text(f"{shebang}\nimport sys\nsys.exit('never run')\n", encoding="utf-8")
     tool.chmod(0o755)
     return tool
 
 
 def starts(mark: Path) -> int:
     try:
-        return len(mark.read_text().split())
+        return len(mark.read_text(encoding="utf-8").split())
     except FileNotFoundError:
         return 0
 
@@ -1434,10 +1434,10 @@ def test_through_the_session_tools_python_the_hook_reads_the_agent_layer(rig):
     md.parent.mkdir()
     md.write_text(f"---\nname: alice\nsettings:\n  sounds.enabled: true\n"
                   f"  sounds.busy.auto_arm: true\n  sounds.busy.file: {rig.wav}\n"
-                  f"  sounds.busy.delay: 30\n---\n# alice\n")
+                  f"  sounds.busy.delay: 30\n---\n# alice\n", encoding="utf-8")
     record = rig.session / "settings" / "session.json"
     record.parent.mkdir(parents=True)
-    record.write_text(json.dumps({"agent": "alice", "agent_file": str(md)}))
+    record.write_text(json.dumps({"agent": "alice", "agent_file": str(md)}), encoding="utf-8")
     fake_session(rig, f"#!{venv}")
     silent(rig.shim("arm"))
     assert (starts(mark), rig.python_runs()) == (1, 0)
@@ -1457,7 +1457,7 @@ def seat(rig, monkeypatch, pid: int | None = None) -> dict:
     side.mkdir(exist_ok=True)
     (side / "seat.json").write_text(json.dumps({
         "sessionId": SID, "status": "busy", "updatedAt": time.time() * 1000,
-        "pid": os.getpid() if pid is None else pid}))
+        "pid": os.getpid() if pid is None else pid}), encoding="utf-8")
     monkeypatch.setenv("PATH", f"{rig.bin}:/usr/bin:/bin")
     monkeypatch.setenv("SESSION_SIDECAR_DIR", str(side))
     return rig.env(SESSION_SIDECAR_DIR=str(side))
@@ -1469,9 +1469,9 @@ def landed(rig, **busy_keys) -> Path:
     keys = {"trigger": "landed", **busy_keys}
     path = rig.settings(**keys)
     if "delay" not in busy_keys:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         del data["busy"]["delay"]
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -1504,9 +1504,9 @@ def test_landed_with_no_valid_sound_is_ignored(rig, monkeypatch, bad):
     env = seat(rig, monkeypatch)
     if bad == "disabled":                # a valid landed block, switched off
         path = landed(rig)
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         data["enabled"] = False
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
     elif bad == "typo":
         rig.settings(trigger="landd")
     elif bad == "nofile":
@@ -1521,12 +1521,12 @@ def test_landed_plays_without_auto_arm(rig, monkeypatch, auto_arm):
     it (or with it false) still plays (ST-90 do-004 review, advisory 2)."""
     env = seat(rig, monkeypatch)
     path = landed(rig)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if auto_arm == "absent":
         del data["busy"]["auto_arm"]
     else:
         data["busy"]["auto_arm"] = auto_arm
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     assert busy.signal("landed", SID, None, env) == busy.PLAYED
     assert until(lambda: pids(rig.mark), timeout=3), "no sound on landed without auto_arm"
     assert (rig.slot("unread") / "token").exists()
@@ -1573,9 +1573,9 @@ def test_landed_for_a_seat_that_is_not_live_is_ignored(rig, monkeypatch, how):
     if how == "no sidecar":
         side.unlink()
     elif how == "no pid":
-        data = json.loads(side.read_text())
+        data = json.loads(side.read_text(encoding="utf-8"))
         del data["pid"]
-        side.write_text(json.dumps(data))
+        side.write_text(json.dumps(data), encoding="utf-8")
     landed(rig)
     decision, why = busy.decide("landed", SID, None, env)
     assert decision == busy.IGNORED and "no live seat" in why
@@ -1774,7 +1774,7 @@ def test_session_sound_is_in_the_usage(capsys):
 # --- the wiring ----------------------------------------------------------------------
 
 def test_hooks_json_wires_every_event_and_keeps_settle():
-    hooks = json.loads(HOOKS.read_text())["hooks"]
+    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
 
     def commands(event):
         return [h["command"] for e in hooks[event] for h in e["hooks"]]
@@ -1798,7 +1798,7 @@ def test_hooks_json_wires_every_event_and_keeps_settle():
 
 
 def test_hooks_json_names_the_trigger_key():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     assert "busy.trigger" in description
     for mode in ("batch", "landed", "finished"):
         assert mode in description
@@ -1823,29 +1823,29 @@ class Stop:
     def __init__(self, rig: Rig):
         self.rig = rig
         self.file = rig.root / "done.aiff"
-        self.file.write_text("FORM")
+        self.file.write_text("FORM", encoding="utf-8")
         self.mouth_log = rig.root / "mouth.log"
         self.afplay_log = rig.root / "afplay.log"
         self.pids = rig.root / "stop-pids"
         rig.marks.append(self.pids)
         rig.player.write_text(f'#!/bin/sh\necho $$ >> "{rig.mark}"\n'
-                              f'echo "$@" >> "{self.afplay_log}"\nexec sleep 30\n')
+                              f'echo "$@" >> "{self.afplay_log}"\nexec sleep 30\n', encoding="utf-8")
         self.short = rig.bin / "short-afplay"
         self.short.write_text(f'#!/bin/sh\necho $$ >> "{self.pids}"\n'
-                              f'echo "$@" >> "{self.afplay_log}"\nexit 0\n')
+                              f'echo "$@" >> "{self.afplay_log}"\nexit 0\n', encoding="utf-8")
         self.short.chmod(0o755)
         self.mouth = rig.bin / "mouth"
 
     def mouth_does(self, body: str = "exit 0") -> Path:
         self.mouth.write_text(f'#!/bin/sh\necho $$ >> "{self.pids}"\n'
-                              f'echo "$@" >> "{self.mouth_log}"\n{body}\n')
+                              f'echo "$@" >> "{self.mouth_log}"\n{body}\n', encoding="utf-8")
         self.mouth.chmod(0o755)
         return self.mouth
 
     def mouth_cannot_exec(self) -> Path:
         """Found on PATH (executable), but its interpreter does not exist:
         the exec raises OSError."""
-        self.mouth.write_text("#!/nonexistent/interpreter\n")
+        self.mouth.write_text("#!/nonexistent/interpreter\n", encoding="utf-8")
         self.mouth.chmod(0o755)
         return self.mouth
 
@@ -1854,13 +1854,13 @@ class Stop:
         data.update(extra)
         path = self.rig.session / "settings" / "sounds.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
     @staticmethod
     def _lines(path: Path) -> list[str]:
         try:
-            return path.read_text().splitlines()
+            return path.read_text(encoding="utf-8").splitlines()
         except FileNotFoundError:
             return []
 
@@ -2002,7 +2002,7 @@ def launches(monkeypatch):
 
 def test_stop_sound_on_clears_off_and_launches_once(st, launches):
     st.off.parent.mkdir(parents=True)
-    st.off.write_text("")
+    st.off.write_text("", encoding="utf-8")
     st.settings()
     assert busy.stop_sound({}, st.rig.env()) is True
     assert launches == [str(st.file)]
@@ -2045,8 +2045,8 @@ def test_stop_sound_touches_only_its_own_slot(st, launches, on):
     record and the busy stamp survive it), nor any other slot."""
     busy_slot = st.rig.busy
     busy_slot.mkdir(parents=True)
-    (busy_slot / "off").write_text("")
-    (busy_slot / f"engine.{os.getpid()}").write_text("{}")
+    (busy_slot / "off").write_text("", encoding="utf-8")
+    (busy_slot / f"engine.{os.getpid()}").write_text("{}", encoding="utf-8")
     before = {p.name: p.stat().st_mtime_ns for p in busy_slot.iterdir()}
     if on:
         st.settings()
@@ -2174,7 +2174,7 @@ def test_through_the_shim_a_bad_value_is_silent(st, bad):
     data = {"enabled": True, "stop": {"file": str(st.file)}}
     data.update(bad)
     path = st.settings()
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     silent(st.rig.shim("stop", {"hook_event_name": "Stop"}))
     settled()
     assert st.mouth_calls() == [] and st.afplay_calls() == []
@@ -2263,9 +2263,9 @@ def test_through_the_shim_stop_still_stops_the_busy_sound_and_plays(st):
     sound still plays (it is not in the slots `clear` stops)."""
     st.mouth_does("exit 0")
     path = st.rig.settings(delay=0.2)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     data["stop"] = {"file": str(st.file)}
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     silent(st.rig.shim("arm"))
     assert until(lambda: str(st.rig.wav) in st.afplay_calls())
     player = pids(st.rig.mark)[0]
@@ -2281,9 +2281,9 @@ def test_through_the_shim_end_and_clear_never_play_it(st, verb):
     end and clear), still nothing reaches the mouth or afplay for it."""
     st.mouth_does("exit 0")
     path = st.rig.settings(delay=30)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     data["stop"] = {"file": str(st.file)}
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     silent(st.rig.shim("arm"))
     assert (st.rig.busy / "token").exists()
     silent(st.rig.shim(verb))
@@ -2295,7 +2295,7 @@ def test_through_the_shim_end_and_clear_never_play_it(st, verb):
 def test_through_the_shim_a_layer_that_is_not_json_is_silent(st):
     st.mouth_does("exit 0")
     path = st.settings()
-    path.write_text("{")
+    path.write_text("{", encoding="utf-8")
     silent(st.rig.shim("stop", {"hook_event_name": "Stop"}))
     settled()
     assert st.mouth_calls() == [] and st.afplay_calls() == []
@@ -2313,6 +2313,6 @@ def test_through_the_shim_no_python_is_silent(st):
 def test_through_the_shim_a_python_that_crashes_is_silent(st):
     st.settings()
     crash = st.rig.bin / "crash-python"
-    crash.write_text("#!/bin/sh\necho Traceback >&2\nexit 1\n")
+    crash.write_text("#!/bin/sh\necho Traceback >&2\nexit 1\n", encoding="utf-8")
     crash.chmod(0o755)
     silent(st.rig.shim("stop", {"hook_event_name": "Stop"}, SESSIONTOOLS_PYTHON=str(crash)))

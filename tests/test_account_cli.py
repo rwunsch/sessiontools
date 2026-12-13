@@ -92,7 +92,7 @@ def synthetic_token() -> str:
 
 
 def private_file(path: Path, text: str, mode: int = 0o600) -> Path:
-    path.write_text(text + "\n")
+    path.write_text(text + "\n", encoding="utf-8")
     path.chmod(mode)
     return path
 
@@ -392,7 +392,7 @@ def test_remove_deletes_the_entry_only(world, capsys):
     world.take()
     assert world.run("remove", "c") == 0
     assert world.registry().names() == ["a", "p"]
-    assert world.files["c"].read_text().strip() == world.tokens["c"]   # untouched
+    assert world.files["c"].read_text(encoding="utf-8").strip() == world.tokens["c"]   # untouched
     out = world.take()
     assert "removed c (carol@example.com)" in out and "no token" in out
     assert world.pass_calls == []                                      # nothing resolved
@@ -643,9 +643,9 @@ def test_leakscan_walks_dirs_skips_vcs_and_symlinks_reads_binary(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "a" / "bin.dat").write_bytes(b"\x00\xff\n\n" + token.encode() + b"\x00")
     (tmp_path / ".git").mkdir()
-    (tmp_path / ".git" / "obj").write_text(token)
+    (tmp_path / ".git" / "obj").write_text(token, encoding="utf-8")
     (tmp_path / "link").symlink_to(tmp_path / "a" / "bin.dat")
-    (tmp_path / "clean.txt").write_text("nothing here\n")
+    (tmp_path / "clean.txt").write_text("nothing here\n", encoding="utf-8")
     report = ls.scan_paths([tmp_path], fps)
     assert report.hits == (ls.Hit(str(tmp_path / "a" / "bin.dat"), 3, "p"),)
     assert report.scanned == 2 and report.unreadable == ()
@@ -656,9 +656,9 @@ def test_leakscan_walks_dirs_skips_vcs_and_symlinks_reads_binary(tmp_path):
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: -1)() == 0, reason="root reads a mode-000 file")
 def test_leakscan_reports_an_unreadable_file_and_goes_on(tmp_path):
     shut = tmp_path / "shut"
-    shut.write_text("x")
+    shut.write_text("x", encoding="utf-8")
     shut.chmod(0)
-    (tmp_path / "open").write_text("y")
+    (tmp_path / "open").write_text("y", encoding="utf-8")
     try:
         report = ls.scan_paths([tmp_path], {})
     finally:
@@ -675,13 +675,13 @@ def test_leakscan_main_exit_codes(tmp_path, capsys):
                                             reg.fingerprint(token))]), rpath)
     clean = tmp_path / "clean"
     clean.mkdir()
-    (clean / "f").write_text(f"only a stranger: {other}\n")
+    (clean / "f").write_text(f"only a stranger: {other}\n", encoding="utf-8")
     out, err = io.StringIO(), io.StringIO()
     assert ls.main(["--registry", str(rpath), str(clean)], out=out, err=err) == 0
     assert ls.main(["--registry", str(rpath), "--strict", str(clean)], out=out, err=err) == 1
     leaky = tmp_path / "leaky"
     leaky.mkdir()
-    (leaky / "log").write_text(f"a\nb\n{token}\n")
+    (leaky / "log").write_text(f"a\nb\n{token}\n", encoding="utf-8")
     assert ls.main(["--registry", str(rpath), str(leaky)], out=out, err=err) == 1
     assert f"{leaky / 'log'}:3: token of account 'c'" in out.getvalue()
     bad = tmp_path / "bad.json"
@@ -760,7 +760,7 @@ def test_every_verb_end_to_end_on_fakes_leaks_no_token(world, capsys):
 
     # the ledger: two rows, witnessed, with names, never a token or an fp
     ledger = [json.loads(line) for line in
-              (world.cfg / u.LEDGER_NAME).read_text().splitlines()]
+              (world.cfg / u.LEDGER_NAME).read_text(encoding="utf-8").splitlines()]
     assert [(row["from"], row["to"], row["witness"]) for row in ledger] == [
         ("a", "c", "carol"), ("c", "a", "carol")]
     # the plan-only `use c` made no claude call: the preflight is after the gates

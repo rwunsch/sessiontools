@@ -71,10 +71,10 @@ def test_values_with_shell_metacharacters_survive_quoting(tmp_path):
 
 def test_project_local_file_wins_over_agent_level_file(tmp_path):
     agent_env = tmp_path / "agent.env"
-    agent_env.write_text("VOICEMODE_VOICES=agent_voice\n")
+    agent_env.write_text("VOICEMODE_VOICES=agent_voice\n", encoding="utf-8")
     project = tmp_path / "project"
     project.mkdir()
-    (project / ".voicemode.env").write_text("VOICEMODE_VOICES=project_voice\n")
+    (project / ".voicemode.env").write_text("VOICEMODE_VOICES=project_voice\n", encoding="utf-8")
     child, _ = run_prelude(e.render_env_prelude(env_from(
         files=[str(agent_env), "./.voicemode.env"])), str(project))
     assert child["VOICEMODE_VOICES"] == "project_voice"
@@ -89,9 +89,9 @@ def test_relative_paths_are_left_for_the_shell_and_others_expanded():
 
 def test_files_source_in_declared_order_with_later_winning(tmp_path):
     first = tmp_path / "first.env"
-    first.write_text("SHARED=first\nONLY_FIRST=1\n")
+    first.write_text("SHARED=first\nONLY_FIRST=1\n", encoding="utf-8")
     second = tmp_path / "second.env"
-    second.write_text("SHARED=second\n")
+    second.write_text("SHARED=second\n", encoding="utf-8")
     child, _ = run_prelude(e.render_env_prelude(env_from(files=[str(first), str(second)])),
                            str(tmp_path))
     assert child["SHARED"] == "second" and child["ONLY_FIRST"] == "1"
@@ -99,7 +99,7 @@ def test_files_source_in_declared_order_with_later_winning(tmp_path):
 
 def test_sourced_variables_are_exported_to_the_launched_process(tmp_path):
     path = tmp_path / "a.env"
-    path.write_text("PLAIN_ASSIGNMENT=visible\n")
+    path.write_text("PLAIN_ASSIGNMENT=visible\n", encoding="utf-8")
     child, _ = run_prelude(e.render_env_prelude(env_from(files=[str(path)])), str(tmp_path))
     assert child["PLAIN_ASSIGNMENT"] == "visible"
 
@@ -146,9 +146,9 @@ def test_a_dry_run_names_a_passage_secret_and_resolves_none():
 
 def test_the_secret_prelude_sources_the_file_last_and_removes_it(tmp_path):
     secret = tmp_path / "secrets.env"
-    secret.write_text("export TOKEN=from-secret\n")
+    secret.write_text("export TOKEN=from-secret\n", encoding="utf-8")
     local = tmp_path / "a.env"
-    local.write_text("TOKEN=from-env-file\n")
+    local.write_text("TOKEN=from-env-file\n", encoding="utf-8")
     child, _ = run_prelude(e.render_env_prelude(
         env_from(files=[str(local)], secrets={"TOKEN": "pass:x"}),
         secret_file=str(secret)), str(tmp_path))
@@ -158,9 +158,9 @@ def test_the_secret_prelude_sources_the_file_last_and_removes_it(tmp_path):
 
 def test_a_sourced_env_file_carrying_a_trap_warns(tmp_path, capsys):
     trapped = tmp_path / "trapped.env"
-    trapped.write_text("export A=1\ntrap 'echo bye' EXIT\n")
+    trapped.write_text("export A=1\ntrap 'echo bye' EXIT\n", encoding="utf-8")
     clean = tmp_path / "clean.env"
-    clean.write_text("export B=2\n")
+    clean.write_text("export B=2\n", encoding="utf-8")
     e.warn_env_file_traps(e.Environment({}, [str(trapped), str(clean)], {"T": "pass:x"}),
                           str(tmp_path))
     err = capsys.readouterr().err

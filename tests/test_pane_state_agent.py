@@ -39,7 +39,7 @@ CHANGING = {"bootstrap", "bootout", "load", "unload", "kickstart", "kill", "enab
 
 def executable(path: Path, body: str = "#!/bin/sh\nexit 0\n") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -63,7 +63,7 @@ def fence(monkeypatch, tmp_path):
     def take_lock():
         path = pane_state.lock_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"pid {state['pid']} on testhost since 2030-12-08T12:34:56Z\n")
+        path.write_text(f"pid {state['pid']} on testhost since 2030-12-08T12:34:56Z\n", encoding="utf-8")
 
     def launchctl(*a):
         calls.append(a)
@@ -144,7 +144,7 @@ def test_the_fence_execs_no_launchctl_even_one_first_on_path(tmp_path, monkeypat
 
 
 def test_conftest_sets_the_fence_for_every_test():
-    src = (REPO / "tests/conftest.py").read_text()
+    src = (REPO / "tests/conftest.py").read_text(encoding="utf-8")
     assert f'monkeypatch.setenv("{agent.FENCE_ENV}", "1")' in src
     assert "autouse=True" in src
 
@@ -152,7 +152,7 @@ def test_conftest_sets_the_fence_for_every_test():
 # --- the label: one constant ----------------------------------------------------------
 
 def test_the_label_is_one_literal_in_the_module():
-    src = (REPO / "src/sessiontools/pane_state_agent.py").read_text()
+    src = (REPO / "src/sessiontools/pane_state_agent.py").read_text(encoding="utf-8")
     assert re.findall(r'^LABEL = "([^"]+)"$', src, re.MULTILINE) == [agent.LABEL]
     assert agent.LABEL == "dev.sessionkit.tools.pane-state"          # the kit's one scheme
     assert src.count(f'"{agent.LABEL}"') == 1
@@ -218,7 +218,7 @@ def test_the_pass_through_list_is_what_the_watch_path_reads():
                "SESSION_SIDECAR_DIR": "claude_code.py", "SESSIONS_DIR": "settings.py"}
     assert set(agent.PASS_THROUGH) == set(readers)
     for name, module in readers.items():
-        assert f'"{name}"' in (REPO / "src/sessiontools" / module).read_text(), name
+        assert f'"{name}"' in (REPO / "src/sessiontools" / module).read_text(encoding="utf-8"), name
     assert "SESSION_HOME" not in agent.PASS_THROUGH and "HOME" not in agent.PASS_THROUGH
 
 
@@ -332,7 +332,7 @@ def test_on_exits_1_when_the_lock_names_another_pid(fence, capsys, monkeypatch):
     fence["state"]["takes_lock"] = False
     path = pane_state.lock_path()
     path.parent.mkdir(parents=True)
-    path.write_text("pid 1 on testhost since 2030-12-08T12:34:56Z\n")   # stale: nobody holds it
+    path.write_text("pid 1 on testhost since 2030-12-08T12:34:56Z\n", encoding="utf-8")   # stale: nobody holds it
     rc, out, _ = run(["on"], capsys)
     assert rc == 1 and "did not take the watch lock" in out
 
@@ -368,7 +368,7 @@ def test_on_replaces_our_own_loaded_job(fence, capsys):
 def test_a_stale_lock_line_is_not_a_holder(fence, capsys):
     path = pane_state.lock_path()
     path.parent.mkdir(parents=True)
-    path.write_text("pid 1 on testhost since 2030-12-08T12:34:56Z\n")
+    path.write_text("pid 1 on testhost since 2030-12-08T12:34:56Z\n", encoding="utf-8")
     assert agent.lock(None) == {"path": str(path), "held": False, "holder": None,
                                 "holder_pid": None, "ours": False}
     assert run(["on"], capsys)[0] == 0
@@ -481,14 +481,14 @@ def test_on_then_off_leaves_one_file_enabled_true_then_false(fence, capsys):
     assert rc == 0, out + err
     assert f"service {service_json()} (enabled: true)" in out
     assert sorted(settings.services_dir().iterdir()) == [service_json()]
-    on = json.loads(service_json().read_text())
+    on = json.loads(service_json().read_text(encoding="utf-8"))
     assert list(on) == SERVICE_KEYS and on["enabled"] is True
-    assert service_json().read_text() == service_file.render(agent.service_record(True))
+    assert service_json().read_text(encoding="utf-8") == service_file.render(agent.service_record(True))
     rc, out, err = run(["off"], capsys)
     assert rc == 0, out + err
     assert f"service {service_json()} (enabled: false)" in out
     assert sorted(settings.services_dir().iterdir()) == [service_json()]     # kept
-    off = json.loads(service_json().read_text())
+    off = json.loads(service_json().read_text(encoding="utf-8"))
     assert off == {**on, "enabled": False}
 
 
@@ -511,13 +511,13 @@ def test_off_with_no_file_writes_one_disabled(fence, capsys):
     assert not service_json().exists()
     rc, out, _ = run(["off"], capsys)
     assert rc == 0 and "was not loaded" in out
-    assert json.loads(service_json().read_text())["enabled"] is False
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is False
 
 
 def test_a_failed_on_bootstrap_leaves_the_file_enabled(fence, capsys):
     fence["state"]["bootstrap_fail"] = 2
     assert run(["on"], capsys)[0] == 1
-    assert json.loads(service_json().read_text())["enabled"] is True
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is True
 
 
 @pytest.mark.parametrize("verb", ["on", "off"])
@@ -541,7 +541,7 @@ def test_off_dry_run_says_nothing_was_removed_or_written(fence, capsys):
 def unwritable_services(fence):
     """A file where the services folder goes: every write fails, for real."""
     settings.services_dir().parent.mkdir(parents=True, exist_ok=True)
-    settings.services_dir().write_text("not a folder\n")
+    settings.services_dir().write_text("not a folder\n", encoding="utf-8")
 
 
 def test_a_failed_service_write_on_still_loads_the_job_and_exits_1(fence, capsys):
@@ -573,7 +573,7 @@ def test_a_failed_service_write_on_off_still_boots_out_and_exits_1(fence, capsys
 
 def test_the_help_and_the_page_name_the_file_and_quote_the_failure_line():
     line = service_file.COULD_NOT_WRITE.format(path="PATH", reason="REASON")
-    page = (REPO / "docs" / "pane-state-signal.md").read_text()
+    page = (REPO / "docs" / "pane-state-signal.md").read_text(encoding="utf-8")
     for text in (agent.EPILOG, page):
         assert "~/.sessionkit/tools/services/pane-state.json" in text
         assert line in text
@@ -609,13 +609,13 @@ def test_status_prints_the_new_log_and_points_at_an_old_one_only_while_it_exists
     assert "old log" not in out and "Library/Logs" not in out
     assert not old.parent.exists()                               # status made nothing
     old.parent.mkdir(parents=True)
-    old.write_text("x\n")
+    old.write_text("x\n", encoding="utf-8")
     rc, out, _ = run(["status"], capsys)
     assert rc == 0 and f"log    {new}" in out
     assert out.count("old log") == 1 and f"old log  {old} (no longer written)" in out
     s = json.loads(run(["status", "--json"], capsys)[1])
     assert s["log"] == str(new) and "old_log" not in s and str(old) not in json.dumps(s)
-    assert old.read_text() == "x\n"                             # never moved or deleted
+    assert old.read_text(encoding="utf-8") == "x\n"                             # never moved or deleted
 
 
 def test_status_when_off(fence, capsys):
@@ -666,7 +666,7 @@ def has_old(scenario: str) -> bool:
 
 def test_the_legacy_label_is_one_literal_and_not_in_the_help():
     assert agent.LEGACY_LABEL == "com.failmode.sessiontools.pane-state"
-    src = (REPO / "src/sessiontools/pane_state_agent.py").read_text()
+    src = (REPO / "src/sessiontools/pane_state_agent.py").read_text(encoding="utf-8")
     assert src.count(f'"{agent.LEGACY_LABEL}"') == 1
     old_vendor = ".".join(agent.LEGACY_LABEL.split(".")[:2])          # only the one constant
     assert src.count(old_vendor) == 1
@@ -825,14 +825,14 @@ def test_the_probe_creates_nothing_and_sees_a_real_hold(tmp_path, held_by_us):
     assert agent.probe(missing) is False and not missing.parent.exists()
     assert agent.probe(pane_state.lock_path()) is True
     other = tmp_path / "free.lock"
-    other.write_text("pid 1 on host since then\n")
+    other.write_text("pid 1 on host since then\n", encoding="utf-8")
     assert agent.probe(other) is False
 
 
 def test_the_probe_lets_go_at_once(tmp_path):
     path = tmp_path / "watch.lock"
     assert agent.probe(path) is False
-    path.write_text("")
+    path.write_text("", encoding="utf-8")
     assert agent.probe(path) is False
     fd = pane_state.acquire(path)                             # a probe never kept it
     assert fd is not None
@@ -914,7 +914,7 @@ def real_job(fence, monkeypatch):
 
 def test_on_status_off_end_to_end_with_the_real_watch(real_job, capsys):
     rc, out, err = run(["on"], capsys)
-    assert rc == 0, out + err + agent.log_path().read_text()
+    assert rc == 0, out + err + agent.log_path().read_text(encoding="utf-8")
     pid = real_job["state"]["pid"]
     assert f"pid {pid} holds" in out
     assert agent.probe(pane_state.lock_path()) is True

@@ -1025,16 +1025,16 @@ class Stub:
         STUB_DIRS.append(folder)
         self.plan = folder / "plan.json"
         self.log_path = folder / "log.jsonl"
-        self.plan.write_text(json.dumps(steps))
+        self.plan.write_text(json.dumps(steps), encoding="utf-8")
         self.path = folder / "claude"
         self.path.write_text(source.format(python=sys.executable, plan=str(self.plan),
-                                         log=str(self.log_path)))
+                                         log=str(self.log_path)), encoding="utf-8")
         self.path.chmod(0o755)
 
     def events(self, name: str | None = None) -> list[dict]:
         if not self.log_path.exists():
             return []
-        rows = [json.loads(line) for line in self.log_path.read_text().splitlines() if line]
+        rows = [json.loads(line) for line in self.log_path.read_text(encoding="utf-8").splitlines() if line]
         return [row for row in rows if name is None or row["event"] == name]
 
     def start(self) -> dict:
@@ -1338,8 +1338,8 @@ def test_the_config_scan_finds_a_token_shape_and_masks_a_token_in_a_name(tmp_pat
     folder = tmp_path / "cfg"
     (folder / "sub").mkdir(parents=True)
     (folder / "sub" / "shape").write_bytes(b"x " + synthetic_token().encode())
-    (folder / f"{token}.txt").write_text("nothing")
-    (folder / "hex").write_text(token.encode().hex())
+    (folder / f"{token}.txt").write_text("nothing", encoding="utf-8")
+    (folder / "hex").write_text(token.encode().hex(), encoding="utf-8")
     (folder / "link").symlink_to(folder / "sub" / "shape")
     hits = st.scan_config_dir(folder, token)
     assert len(hits) == 2 and "sub/shape" in hits and "hex" in hits

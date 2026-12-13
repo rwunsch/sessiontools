@@ -23,7 +23,7 @@ def no_uid(monkeypatch):
 
 def _file(tmp_path, mode):
     path = tmp_path / "f"
-    path.write_text("x")
+    path.write_text("x", encoding="utf-8")
     path.chmod(mode)
     return path
 

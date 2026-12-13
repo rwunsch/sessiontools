@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 import pytest
-from platform_support import mkdirs, write_text
+from platform_support import mkdirs, mkfifo, posix_modes, write_text
 from settings_support import host as host_dir
 
 from sessiontools import settings, settle, settle_settings, window
@@ -47,7 +47,7 @@ def usage_row(tokens: int, model: str = "claude-opus-5-5") -> str:
 
 def transcript(tmp_path: Path, *tokens: int, name: str = SID) -> Path:
     path = tmp_path / f"{name}.jsonl"
-    path.write_text("".join(usage_row(t) + "\n" for t in tokens))
+    path.write_text("".join(usage_row(t) + "\n" for t in tokens), encoding="utf-8")
     return path
 
 
@@ -91,7 +91,7 @@ def pybin(tmp_path: Path) -> Path:
     bindir = tmp_path / "pybin"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     stub.chmod(0o755)
     return bindir
 
@@ -196,7 +196,7 @@ def test_a_synthetic_zero_tail_is_silent_even_with_the_peak_over(tmp_path, pybin
     """Design review note 1: `used == 0` after a peak over the mark."""
     path = tmp_path / f"{SID}.jsonl"
     path.write_text(usage_row(400_000) + "\n"
-                    + usage_row(0, model=window.SYNTHETIC_MODEL) + "\n")
+                    + usage_row(0, model=window.SYNTHETIC_MODEL) + "\n", encoding="utf-8")
     assert window.scan(path).used == 0 and window.scan(path).peak == 400_000
     assert_silent(run_shim(payload(path), on(tmp_path, "250k"), pybin))
 
@@ -253,9 +253,9 @@ def test_the_retired_switch_has_no_effect(tmp_path, pybin, value):
 
 
 def test_nothing_reads_the_retired_switch():
-    assert "SESSIONTOOLS_HOOK_SETTLE" not in MODULE.read_text().replace(
+    assert "SESSIONTOOLS_HOOK_SETTLE" not in MODULE.read_text(encoding="utf-8").replace(
         "`SESSIONTOOLS_HOOK_SETTLE` is retired", "")
-    shim = SHIM.read_text()
+    shim = SHIM.read_text(encoding="utf-8")
     assert "${SESSIONTOOLS_HOOK_SETTLE" not in shim and "$SESSIONTOOLS_HOOK_SETTLE" not in shim
 
 
@@ -276,14 +276,14 @@ def test_settle_null_in_a_layer_is_silent(tmp_path, pybin, where):
     env = on(tmp_path, None)
     record = tmp_path / ".session" / "sessions" / SID / "settings" / "session.json"
     record.parent.mkdir(parents=True, exist_ok=True)
-    record.write_text(json.dumps({"seat": "s1"}))
+    record.write_text(json.dumps({"seat": "s1"}), encoding="utf-8")
     host = _settings_layer(tmp_path, "host")
     host.parent.mkdir(parents=True, exist_ok=True)
-    host.write_text(json.dumps({"settle": {"soft": {"at": "1"}, "hard": {"at": "2"}}}))
+    host.write_text(json.dumps({"settle": {"soft": {"at": "1"}, "hard": {"at": "2"}}}), encoding="utf-8")
     said(run_shim(payload(over), dict(env), pybin))          # on, from the host
     null = _settings_layer(tmp_path, where)
     null.parent.mkdir(parents=True, exist_ok=True)
-    null.write_text(json.dumps({"settle": None}))
+    null.write_text(json.dumps({"settle": None}), encoding="utf-8")
     assert_silent(run_shim(payload(over), dict(env), pybin))
 
 
@@ -292,9 +292,9 @@ def test_settle_null_in_a_layer_is_silent(tmp_path, pybin, where):
 def test_a_failed_read_is_silent(tmp_path, pybin):
     env = on(tmp_path, "1")
     empty = tmp_path / "empty.jsonl"
-    empty.write_text("")
+    empty.write_text("", encoding="utf-8")
     no_usage = tmp_path / "no-usage.jsonl"
-    no_usage.write_text('{"type": "user", "message": {"content": "hi"}}\n{half')
+    no_usage.write_text('{"type": "user", "message": {"content": "hi"}}\n{half', encoding="utf-8")
     unreadable = transcript(tmp_path, FAR_OVER, name="locked")
     unreadable.chmod(0)
     cases = [
@@ -314,7 +314,7 @@ def test_a_failed_read_is_silent(tmp_path, pybin):
 
 def test_a_fifo_named_as_the_transcript_never_blocks(tmp_path, pybin):
     fifo = tmp_path / f"{SID}.jsonl"
-    os.mkfifo(fifo)
+    mkfifo(fifo)
     env = {**on(tmp_path, "1"), "CLAUDE_PROJECTS_DIR": str(tmp_path / "p")}
     assert_silent(run_shim(payload(fifo), env, pybin))
 
@@ -330,7 +330,7 @@ def test_a_python3_that_fails_is_silent(tmp_path, body):
     bindir = tmp_path / "broken"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f"#!/bin/sh\n{body}\n")
+    stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     stub.chmod(0o755)
     over = transcript(tmp_path, FAR_OVER)
     assert_silent(run_shim(payload(over), on(tmp_path, "1"), bindir))
@@ -374,14 +374,14 @@ def marked_python(tmp_path: Path, name: str) -> tuple[Path, Path]:
     d = tmp_path / name / "bin"
     d.mkdir(parents=True)
     py = d / "python"
-    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n')
+    py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     py.chmod(0o755)
     return py, mark
 
 
 def starts(mark: Path) -> int:
     try:
-        return len(mark.read_text().split())
+        return len(mark.read_text(encoding="utf-8").split())
     except FileNotFoundError:
         return 0
 
@@ -393,11 +393,11 @@ def tool_bin(tmp_path: Path, shebang: str, python3: str | None = None) -> Path:
     bindir = tmp_path / "toolbin"
     bindir.mkdir()
     session = bindir / "session"
-    session.write_text(f"{shebang}\nimport sys\nsys.exit('never run')\n")
+    session.write_text(f"{shebang}\nimport sys\nsys.exit('never run')\n", encoding="utf-8")
     session.chmod(0o755)
     if python3 is not None:
         stub = bindir / "python3"
-        stub.write_text(f"#!/bin/sh\n{python3}\n")
+        stub.write_text(f"#!/bin/sh\n{python3}\n", encoding="utf-8")
         stub.chmod(0o755)
     return bindir
 
@@ -495,7 +495,7 @@ def test_unset_is_silent_whatever_the_picker_picks(tmp_path, at):
 def test_a_session_shebang_python_that_fails_is_silent(tmp_path, body):
     venv = tmp_path / "venv" / "bin" / "python"
     venv.parent.mkdir(parents=True)
-    venv.write_text(f"#!/bin/sh\n{body}\n")
+    venv.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     venv.chmod(0o755)
     bindir = tool_bin(tmp_path, f"#!{venv}")
     over = transcript(tmp_path, FAR_OVER)
@@ -508,9 +508,9 @@ def test_a_hook_dir_without_the_picker_is_silent(tmp_path, pybin):
     hooks = tmp_path / "plugin" / "hooks"
     hooks.mkdir(parents=True)
     shim = hooks / "settle-hook"
-    shim.write_text(SHIM.read_text())
+    shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
     shim.chmod(0o755)
-    (hooks / "session-dir.sh").write_text(SESSION_DIR_SH.read_text())
+    (hooks / "session-dir.sh").write_text(SESSION_DIR_SH.read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / "plugin" / "src").symlink_to(ROOT / "src")
     over = transcript(tmp_path, FAR_OVER)
     full = {**on(tmp_path, "1"), "PATH": f"{pybin}:/usr/bin:/bin",
@@ -520,7 +520,7 @@ def test_a_hook_dir_without_the_picker_is_silent(tmp_path, pybin):
                             check=False)
     assert_silent(result)
     # With the picker beside it, the same copy speaks: the test isolates it.
-    (hooks / "pick-python.sh").write_text(PICKER.read_text())
+    (hooks / "pick-python.sh").write_text(PICKER.read_text(encoding="utf-8"), encoding="utf-8")
     result = subprocess.run(["/bin/sh", str(shim)], input=json.dumps(payload(over)),
                             env=full, capture_output=True, text=True, timeout=30,
                             check=False)
@@ -528,11 +528,11 @@ def test_a_hook_dir_without_the_picker_is_silent(tmp_path, pybin):
 
 
 def test_both_hooks_source_the_one_picker_and_neither_keeps_a_copy():
-    picker = PICKER.read_text()
+    picker = PICKER.read_text(encoding="utf-8")
     assert "pick() {" in picker
     assert not PICKER.stat().st_mode & stat.S_IXUSR, "a sourced fragment, not a hook"
     for hook in (SHIM, BUSY):
-        text = hook.read_text()
+        text = hook.read_text(encoding="utf-8")
         assert '. "$here/pick-python.sh"' in text, hook.name
         assert "pick() {" not in text, hook.name
         assert "SESSIONTOOLS_PYTHON:-" not in text, hook.name
@@ -540,7 +540,7 @@ def test_both_hooks_source_the_one_picker_and_neither_keeps_a_copy():
 
 def test_the_shim_never_runs_a_bare_python3():
     """The bug: `command -v python3 || exit 0`, then PATH python3."""
-    code = [line for line in SHIM.read_text().splitlines()
+    code = [line for line in SHIM.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
     assert not any(re.search(r"(^|[\s;|&(])python3\b", line) for line in code), code
 
@@ -565,7 +565,7 @@ FORBIDDEN = re.compile(r"TM_AGENT_ADDRESS|\b(?:role|seat|crew)s?\b", re.IGNORECA
 def test_no_role_seat_or_crew_check_anywhere_in_the_source(source):
     """Any session with a threshold is told. The words are kept
     out of the comments too, so a match is never explained away."""
-    hits = [(n, line) for n, line in enumerate(source.read_text().splitlines(), 1)
+    hits = [(n, line) for n, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1)
             if FORBIDDEN.search(line)]
     assert hits == []
 
@@ -677,7 +677,7 @@ def no_wait(monkeypatch):
 
 def test_turn_one_counts_the_batch_row_that_lands_after_the_hook_starts(tmp_path, late):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(user_row() + "\n")                 # turn 1: no usage row yet
+    path.write_text(user_row() + "\n", encoding="utf-8")                 # turn 1: no usage row yet
     late(path, batch_row(FAR_OVER), result_row())
     assert "past 1K" in said_in_process(batch_payload(path), on(tmp_path, "1k"))
 
@@ -685,7 +685,7 @@ def test_turn_one_counts_the_batch_row_that_lands_after_the_hook_starts(tmp_path
 def test_a_later_turn_counts_its_own_batch_not_the_one_before(tmp_path, late):
     path = tmp_path / f"{SID}.jsonl"
     path.write_text(user_row() + "\n" + batch_row(500, "toolu_prev") + "\n"
-                    + result_row("toolu_prev") + "\n")
+                    + result_row("toolu_prev") + "\n", encoding="utf-8")
     late(path, batch_row(2_000), result_row())
     line = said_in_process(batch_payload(path),
                            on(tmp_path, "1k", say="used {used}"))
@@ -694,21 +694,21 @@ def test_a_later_turn_counts_its_own_batch_not_the_one_before(tmp_path, late):
 
 def test_a_row_that_never_lands_is_silent_and_bounded(tmp_path, pybin):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(user_row() + "\n")
+    path.write_text(user_row() + "\n", encoding="utf-8")
     t0 = time.monotonic()
     assert_silent(run_shim(batch_payload(path), on(tmp_path, "1k"), pybin))
     assert time.monotonic() - t0 < 3.0
 
 
 def test_the_cap_stays_well_inside_the_hook_timeout():
-    timeouts = {h["timeout"] for entry in json.loads(HOOKS.read_text())["hooks"]["PostToolBatch"]
+    timeouts = {h["timeout"] for entry in json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PostToolBatch"]
                 for h in entry["hooks"]}
     assert 0 < settle.ROW_POLL_S < settle.ROW_WAIT_S <= 1.0 < min(timeouts)
 
 
 def test_a_row_that_never_lands_waits_the_cap_then_counts_the_disk(tmp_path, fake_time):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(batch_row(2_000, "toolu_prev") + "\n")
+    path.write_text(batch_row(2_000, "toolu_prev") + "\n", encoding="utf-8")
     env = on(tmp_path, "1k", say="used {used}")
     assert settle.decide(env, batch_payload(path)) == "used 2K"
     assert fake_time.now == pytest.approx(settle.ROW_WAIT_S, abs=settle.ROW_POLL_S)
@@ -717,14 +717,14 @@ def test_a_row_that_never_lands_waits_the_cap_then_counts_the_disk(tmp_path, fak
 
 def test_a_row_already_on_disk_is_not_waited_for(tmp_path, no_wait):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(user_row() + "\n" + batch_row(2_000) + "\n" + result_row() + "\n")
+    path.write_text(user_row() + "\n" + batch_row(2_000) + "\n" + result_row() + "\n", encoding="utf-8")
     env = on(tmp_path, "1k", say="used {used}")
     assert settle.decide(env, batch_payload(path)) == "used 2K"
 
 
 def test_any_one_of_the_batch_ids_ends_the_wait(tmp_path, no_wait):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(batch_row(2_000, "toolu_b") + "\n")
+    path.write_text(batch_row(2_000, "toolu_b") + "\n", encoding="utf-8")
     assert settle.await_batch_row(path, settle.batch_ids(
         batch_payload(path, "toolu_a", "toolu_b")))
 
@@ -747,14 +747,14 @@ def test_the_tool_result_row_alone_does_not_end_the_wait(tmp_path, fake_time):
         {"type": "text", "text": f"see {TOOL_ID}"}]}})
     nested = json.dumps({"type": "user", "message": {"role": "user", "content": [
         {"type": "tool_use", "id": TOOL_ID}]}})
-    path.write_text("\n".join([result_row(), mention, nested, "{" + TOOL_ID]) + "\n")
+    path.write_text("\n".join([result_row(), mention, nested, "{" + TOOL_ID]) + "\n", encoding="utf-8")
     assert settle.await_batch_row(path, frozenset({TOOL_ID})) is False
     assert fake_time.sleeps > 0
 
 
 def test_a_row_appended_between_polls_ends_the_wait_there(tmp_path, fake_time):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text(user_row() + "\n")
+    path.write_text(user_row() + "\n", encoding="utf-8")
     fake_time.on_sleep = lambda n: n == 3 and append(path, batch_row(2_000), result_row())
     assert settle.await_batch_row(path, frozenset({TOOL_ID})) is True
     assert fake_time.sleeps == 3
@@ -763,7 +763,7 @@ def test_a_row_appended_between_polls_ends_the_wait_there(tmp_path, fake_time):
 def test_a_half_written_row_waits_for_its_newline(tmp_path, fake_time):
     path = tmp_path / f"{SID}.jsonl"
     row = batch_row(2_000)
-    path.write_text(user_row() + "\n" + row[:40])
+    path.write_text(user_row() + "\n" + row[:40], encoding="utf-8")
 
     def finish(n):
         if n == 1:
@@ -792,7 +792,7 @@ def test_batch_ids(calls, ids):
 # 9. Plugin wiring ----------------------------------------------------------
 
 def test_hooks_json_declares_post_tool_batch_to_the_shim():
-    spec = json.loads(HOOKS.read_text())
+    spec = json.loads(HOOKS.read_text(encoding="utf-8"))
     entries = spec["hooks"]["PostToolBatch"]
     commands = [h["command"] for entry in entries for h in entry["hooks"]]
     # settle-hook first; the busy sound's batch end (ST-66) runs beside it.
@@ -805,7 +805,7 @@ def test_hooks_json_declares_post_tool_batch_to_the_shim():
 def test_hooks_json_says_what_it_does_and_how_to_switch_it_off():
     """The hook rules: visibly in the plugin, switchable on its own - by
     `settle: null` now, never the retired variable."""
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     SS = settle_settings
     for word in ("settle-hook", "PostToolBatch", "settle: null", "LIVE",
                  SS.dotted(SS.SOFT, SS.AT), SS.dotted(SS.SOFT, SS.EVERY),
@@ -815,16 +815,17 @@ def test_hooks_json_says_what_it_does_and_how_to_switch_it_off():
     assert "SESSIONTOOLS_HOOK_SETTLE" not in description
 
 
+@posix_modes
 def test_the_shim_exists_is_executable_and_posix_sh():
     assert SHIM.is_file()
     assert SHIM.stat().st_mode & stat.S_IXUSR
-    assert SHIM.read_text().startswith("#!/bin/sh\n")
+    assert SHIM.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
 
 
 def test_the_shim_reads_no_variable_to_decide():
     """The environment is not a layer (R7): no `$SESSION_SETTLE_AT` test in
     the shim; whether to speak is the cascade's, in python."""
-    code = [line for line in SHIM.read_text().splitlines()
+    code = [line for line in SHIM.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
     assert not any("SETTLE" in line for line in code), code
 

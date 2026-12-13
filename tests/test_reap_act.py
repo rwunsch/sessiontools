@@ -112,7 +112,7 @@ def swap(fleet: Fleet, row, **changes):
 
 def log_lines():
     path = Path(os.environ["HOME"]) / ".sessionkit/tools/log/reap.log"
-    return path.read_text().splitlines() if path.exists() else []
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
 
 # --- the happy path ---------------------------------------------------------------------
@@ -551,7 +551,7 @@ def store(tmp_path):
     root = tmp_path / "store"
     root.mkdir()
     git(root, "init", "-q")
-    (root / ".gitignore").write_text("**/worktree/\n")
+    (root / ".gitignore").write_text("**/worktree/\n", encoding="utf-8")
     d = task_dir(root, "ST-1", "completed")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "seed")
@@ -564,7 +564,7 @@ def test_a_plain_directory_worktree_with_a_file_is_keep(store):
     tail must not: it is not a repo of its own, so unreadable, KEEP."""
     wt = store / "worktree"
     wt.mkdir()
-    (wt / "notes.md").write_text("unsaved\n")
+    (wt / "notes.md").write_text("unsaved\n", encoding="utf-8")
     control = subprocess.run(["git", "status", "--porcelain"], cwd=wt, capture_output=True,
                              text=True, check=True, env=hermetic_env())   # ST-161
     assert control.stdout == ""                       # the leak, as measured
@@ -579,7 +579,7 @@ def test_a_worktree_inside_another_repo_is_keep(store, tmp_path):
     """worktree/ under a repo that is not its own (its parent's): not its top."""
     git(store, "init", "-q")                           # the task dir is a repo now
     (store / "worktree").mkdir()
-    (store / "worktree" / "x.md").write_text("x\n")
+    (store / "worktree" / "x.md").write_text("x\n", encoding="utf-8")
     clean, detail = reap.tail(store)
     assert not clean and "not a repo of its own" in detail
 
@@ -603,7 +603,7 @@ def test_a_linked_git_worktree_reads_as_its_own_repo(store, tmp_path):
     git(main, "commit", "-q", "--allow-empty", "-m", "seed")
     git(main, "worktree", "add", "-q", str(store / "worktree"), "-b", "feat")
     assert reap.tail(store) == (True, "")
-    (store / "worktree" / "draft.py").write_text("x\n")
+    (store / "worktree" / "draft.py").write_text("x\n", encoding="utf-8")
     clean, detail = reap.tail(store)
     assert not clean and detail == "worktree dirty: ?? draft.py"
 
@@ -624,7 +624,7 @@ def test_the_worktree_half_asks_for_the_top_first(tmp_path):
 def test_log_act_never_raises_when_the_log_dir_cannot_be_written(tmp_path, monkeypatch,
                                                                  capsys):
     blocker = tmp_path / "file"
-    blocker.write_text("x")
+    blocker.write_text("x", encoding="utf-8")
     monkeypatch.setenv("HOME", str(blocker / "home"))
     f = Fleet()
     row = f.seat(task_dir(tmp_path))
@@ -650,7 +650,7 @@ def test_reap_log_lands_in_the_log_root_and_the_state_dir_is_unchanged(tmp_path,
     reap.log_act(reap.Act(v, reap.CLOSED, "why"), now=NOW)
     log = home / ".sessionkit" / "tools" / "log" / "reap.log"
     assert log == settings.log_dir(settings.PACKAGES["session"]) / "reap.log"
-    fields = log.read_text().splitlines()[0].split("\t")
+    fields = log.read_text(encoding="utf-8").splitlines()[0].split("\t")
     assert fields[5:] == ["closed", "why"]
     assert snapshot.state_dir() == state                # unchanged: it still follows the env
     assert not (state / "reap.log").exists()            # and the act no longer writes there
@@ -836,7 +836,7 @@ def test_an_unreadable_verify_is_never_a_close(tmp_path, capsys, broken, word):
 def test_an_inherited_git_dir_cannot_make_a_dirty_tail_read_clean(store, tmp_path, monkeypatch):
     """m2: GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE from the caller would
     point the status at another, clean repo. _git drops every GIT_*."""
-    (store / "unsaved.md").write_text("draft\n")
+    (store / "unsaved.md").write_text("draft\n", encoding="utf-8")
     other = tmp_path / "clean"
     other.mkdir()
     git(other, "init", "-q")
@@ -854,12 +854,12 @@ def test_a_launcher_is_the_installed_script_by_its_real_path(tmp_path):
     same name elsewhere does not. A launcher not on PATH is none."""
     real = tmp_path / "tools" / "taskmaster" / "bin" / "tm"
     real.parent.mkdir(parents=True)
-    real.write_text("#!/bin/sh\n")
+    real.write_text("#!/bin/sh\n", encoding="utf-8")
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "tm").symlink_to(real)
     copy = tmp_path / "elsewhere" / "tm"
     copy.parent.mkdir()
-    copy.write_text(real.read_text())
+    copy.write_text(real.read_text(encoding="utf-8"), encoding="utf-8")
     found = reap.installed_launchers(lambda n: str(tmp_path / "bin" / n) if n == "tm" else None)
     assert found == {os.path.realpath(real): ("task", "work")}
     assert reap.is_launcher(f"python3 {tmp_path}/bin/tm task work ST-1", found)
@@ -876,7 +876,7 @@ def test_a_bare_launcher_name_is_not_resolved_against_the_reapers_cwd(tmp_path, 
     could pass."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "tm").write_text("#!/bin/sh\n")
+    (bin_dir / "tm").write_text("#!/bin/sh\n", encoding="utf-8")
     found = {os.path.realpath(bin_dir / "tm"): ("task", "work")}
     monkeypatch.chdir(bin_dir)
     assert reap.is_launcher(f"python3 {bin_dir}/tm task work ST-1", found)   # the control

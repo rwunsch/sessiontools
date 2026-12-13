@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo, posix_modes
 
 from sessiontools import clockline, window
 
@@ -49,7 +50,7 @@ def usage_row(tokens: int, model: str = "claude-opus-5-5") -> str:
 def transcript(tmp_path: Path, *tokens: int, model: str = "claude-opus-5-5",
                name: str = SID) -> Path:
     path = tmp_path / f"{name}.jsonl"
-    path.write_text("".join(usage_row(t, model) + "\n" for t in tokens))
+    path.write_text("".join(usage_row(t, model) + "\n" for t in tokens), encoding="utf-8")
     return path
 
 
@@ -67,7 +68,7 @@ def pybin(tmp_path: Path) -> Path:
     bindir = tmp_path / "pybin"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     stub.chmod(0o755)
     return bindir
 
@@ -178,7 +179,7 @@ def test_a_count_over_the_mapped_window_is_unknown(tmp_path):
 
 def test_no_usage_rows_is_ctx_question_mark(tmp_path):
     path = tmp_path / f"{SID}.jsonl"
-    path.write_text('{"type": "user", "message": {"content": "hi"}}\n')
+    path.write_text('{"type": "user", "message": {"content": "hi"}}\n', encoding="utf-8")
     assert decide(ON, payload(path)) == ["[clock] 12:34 UTC | ctx ?"]
 
 
@@ -246,7 +247,7 @@ def test_the_settle_variable_adds_no_line_either(tmp_path):
 def test_the_degraded_forms_say_the_clock_alone(tmp_path):
     env = {**ON, "SESSION_CLOCK_WARN_AT": "1", "CLAUDE_PROJECTS_DIR": str(tmp_path / "p")}
     empty = tmp_path / "empty.jsonl"
-    empty.write_text("")
+    empty.write_text("", encoding="utf-8")
     assert decide(env, payload(empty)) == ["[clock] 12:34 UTC | ctx ?"]
     assert decide(env, payload(tmp_path / "missing.jsonl")) == ["[clock] 12:34 UTC | ctx ?"]
 
@@ -313,9 +314,9 @@ def test_the_shim_and_the_module_agree_on_the_switch(tmp_path, value):
     """The shim's `case` decides; the module re-checks. They never differ."""
     probe = tmp_path / "probe"
     probe.write_text('case "${SESSIONTOOLS_HOOK_CLOCK:-}" in\n'
-                     + next(line for line in SHIM.read_text().splitlines()
+                     + next(line for line in SHIM.read_text(encoding="utf-8").splitlines()
                             if line.lstrip().startswith("[Oo][Nn]")).rstrip().removesuffix(";;")
-                     + "echo on ;;\n  *) echo off ;;\nesac\n")
+                     + "echo on ;;\n  *) echo off ;;\nesac\n", encoding="utf-8")
     got = subprocess.run(["/bin/sh", str(probe)], env={"SESSIONTOOLS_HOOK_CLOCK": value},
                          capture_output=True, text=True, timeout=30, check=True).stdout
     assert (got.strip() == "on") is clockline.switched_on({"SESSIONTOOLS_HOOK_CLOCK": value})
@@ -329,10 +330,10 @@ def test_off_starts_no_python(tmp_path):
     d.mkdir()
     for name in ("python3", "python"):
         py = d / name
-        py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n')
+        py.write_text(f'#!/bin/sh\necho x >> "{mark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
         py.chmod(0o755)
     session = d / "session"
-    session.write_text(f"#!{d / 'python'}\n")
+    session.write_text(f"#!{d / 'python'}\n", encoding="utf-8")
     session.chmod(0o755)
     over = transcript(tmp_path, 182_000)
     for env in ({}, {"SESSIONTOOLS_HOOK_CLOCK": "off"},
@@ -381,7 +382,7 @@ def test_an_unreadable_transcript_is_ctx_question_mark(tmp_path):
 
 def test_a_fifo_named_as_the_transcript_never_blocks(tmp_path, pybin):
     fifo = tmp_path / f"{SID}.jsonl"
-    os.mkfifo(fifo)
+    mkfifo(fifo)
     env = {**ON, "CLAUDE_PROJECTS_DIR": str(tmp_path / "p")}
     lines = said(run_shim(payload(fifo), env, pybin))
     assert lines[0].endswith(" | ctx ?")
@@ -398,7 +399,7 @@ def test_a_python3_that_fails_is_silent(tmp_path, body):
     bindir = tmp_path / "broken"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f"#!/bin/sh\n{body}\n")
+    stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     stub.chmod(0o755)
     over = transcript(tmp_path, 182_000)
     assert_silent(run_shim(payload(over), dict(ON), bindir))
@@ -409,11 +410,11 @@ def test_a_crash_inside_is_exit_0_and_no_stderr(tmp_path, pybin):
     plugin = tmp_path / "plugin"
     (plugin / "hooks").mkdir(parents=True)
     for f in (SHIM, PICKER):
-        (plugin / "hooks" / f.name).write_text(f.read_text())
+        (plugin / "hooks" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
     pkg = plugin / "src" / "sessiontools"
     pkg.mkdir(parents=True)
-    (pkg / "__init__.py").write_text("")
-    (pkg / "clockline.py").write_text("raise RuntimeError('boom')\n")
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "clockline.py").write_text("raise RuntimeError('boom')\n", encoding="utf-8")
     over = transcript(tmp_path, 182_000)
     assert_silent(run_shim(payload(over), dict(ON), pybin, shim=plugin / "hooks" / SHIM.name))
 
@@ -503,7 +504,7 @@ def test_an_empty_or_odd_zone_leaves_no_doubled_space(monkeypatch, raw, shown):
 # 9. Plugin wiring ----------------------------------------------------------------
 
 def test_hooks_json_runs_the_clock_after_settle_with_timeout_5():
-    entries = json.loads(HOOKS.read_text())["hooks"]["PostToolBatch"]
+    entries = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PostToolBatch"]
     commands = [h["command"] for entry in entries for h in entry["hooks"]]
     clock = '"${CLAUDE_PLUGIN_ROOT}/hooks/clock-hook"'
     assert commands[0] == '"${CLAUDE_PLUGIN_ROOT}/hooks/settle-hook"'
@@ -513,7 +514,7 @@ def test_hooks_json_runs_the_clock_after_settle_with_timeout_5():
 
 
 def test_hooks_json_says_what_it_does_and_how_to_switch_it_on():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     for word in ("clock-hook", f"{clockline.SWITCH_ENV}=on"):
         assert word in description, word
     clock = description[description.index("clock-hook, the clock line"):]
@@ -521,27 +522,28 @@ def test_hooks_json_says_what_it_does_and_how_to_switch_it_on():
     assert "no warn line" in clock and "SESSION_CLOCK_WARN_AT is retired" in clock
 
 
+@posix_modes
 def test_the_shim_exists_is_executable_and_posix_sh():
     assert SHIM.is_file()
     assert SHIM.stat().st_mode & stat.S_IXUSR
-    assert SHIM.read_text().startswith("#!/bin/sh\n")
+    assert SHIM.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
 
 
 def test_the_shim_sources_the_one_picker_and_keeps_no_copy():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert '. "$here/pick-python.sh"' in text
     assert "pick() {" not in text
     assert "SESSIONTOOLS_PYTHON:-" not in text
 
 
 def test_the_shim_never_runs_a_bare_python3():
-    code = [line for line in SHIM.read_text().splitlines()
+    code = [line for line in SHIM.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
     assert not any(re.search(r"(^|[\s;|&(])python3\b", line) for line in code), code
 
 
 def test_the_variable_names_agree_between_the_shim_and_the_module():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert clockline.SWITCH_ENV in text and "sessiontools.clockline" in text
 
 
@@ -551,7 +553,7 @@ FORBIDDEN = re.compile(r"TM_AGENT_ADDRESS|\b(?:role|seat|crew)s?\b", re.IGNORECA
 @pytest.mark.parametrize("source", [MODULE, SHIM], ids=lambda p: p.name)
 def test_no_role_seat_or_crew_check_anywhere_in_the_source(source):
     """Any session that switched it on is told; nothing asks who it is."""
-    hits = [(n, line) for n, line in enumerate(source.read_text().splitlines(), 1)
+    hits = [(n, line) for n, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1)
             if FORBIDDEN.search(line)]
     assert hits == []
 

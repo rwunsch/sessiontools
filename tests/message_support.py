@@ -44,7 +44,7 @@ def _write(stubs: Path, body: str, log: bool = True, **fields: str) -> Path:
     stubs.mkdir(parents=True, exist_ok=True)
     stub = stubs / "message"
     calls_file = stubs / "message.calls" if log else os.devnull
-    stub.write_text(body % {"calls": calls_file, **fields})
+    stub.write_text(body % {"calls": calls_file, **fields}, encoding="utf-8")
     stub.chmod(0o755)
     return stubs
 
@@ -72,4 +72,4 @@ def old_message(stubs: Path, path: str | None = None) -> dict[str, str]:
 def calls(env: dict[str, str]) -> list[str]:
     """The argv of every call the stub first on ENV's PATH took, in order."""
     log = Path(env["PATH"].split(os.pathsep)[0]) / "message.calls"
-    return log.read_text().splitlines() if log.exists() else []
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []

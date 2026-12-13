@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from platform_support import write_text
+from platform_support import posix_modes, write_text
 from git_support import hermetic_env
 from settings_support import host
 
@@ -245,24 +245,25 @@ def test_mail_subscriptions_are_listed_per_owner_never_merged(tree, capsys):
 
 # --- ensure_private_dir (4.6 / 3.3: launch/ and mail/) -----------------------
 
+@posix_modes
 def test_ensure_private_dir_is_0700_with_a_gitignore_of_star(tmp_path):
     import os
     import stat
     made = settings.ensure_private_dir(tmp_path / "mail")
     assert made == tmp_path / "mail"
     assert stat.S_IMODE(os.stat(made).st_mode) == 0o700
-    assert (made / ".gitignore").read_text() == "*\n"
+    assert (made / ".gitignore").read_text(encoding="utf-8") == "*\n"
     assert stat.S_IMODE(os.stat(made / ".gitignore").st_mode) == 0o600
 
 
 def test_ensure_private_dir_leaves_an_existing_one_alone(tmp_path):
     first = settings.ensure_private_dir(tmp_path / "mail")
-    (first / "pager-note.key").write_text("k")
-    (first / ".gitignore").write_text("*\n!keep\n")
+    (first / "pager-note.key").write_text("k", encoding="utf-8")
+    (first / ".gitignore").write_text("*\n!keep\n", encoding="utf-8")
     again = settings.ensure_private_dir(tmp_path / "mail")
     assert again == first
-    assert (again / "pager-note.key").read_text() == "k"
-    assert (again / ".gitignore").read_text() == "*\n!keep\n"     # not rewritten
+    assert (again / "pager-note.key").read_text(encoding="utf-8") == "k"
+    assert (again / ".gitignore").read_text(encoding="utf-8") == "*\n!keep\n"     # not rewritten
 
 
 def test_ensure_private_dir_never_makes_the_parent(tmp_path):
@@ -278,8 +279,8 @@ def test_a_private_dir_inside_a_repo_is_ignored_by_git(tmp_path):
     session = repo / "sid-1"
     session.mkdir()
     settings.ensure_private_dir(session / "mail")
-    (session / "mail" / "pager-note.key").write_text("secret")
-    (session / "session-id").write_text("sid-1")
+    (session / "mail" / "pager-note.key").write_text("secret", encoding="utf-8")
+    (session / "session-id").write_text("sid-1", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=False, env=env)
     staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=repo, env=env,
                             capture_output=True, text=True, check=False).stdout.split()
@@ -495,13 +496,13 @@ def _birth(tree, environ, now="2030-12-08T12:34:56+00:00"):
 
 def _log_lines(tree):
     f = session(tree).parent / "log" / "settings.jsonl"
-    return [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+    return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
 
 
 def test_a_schema_names_its_variable_and_the_birth_writes_it(tree):
     _birth(tree, {"SESSIONMAIL_SUBSCRIBE": "heard+airpods, heard+macbook"})
     f = session(tree) / "mail.d" / "50-env.json"
-    assert json.loads(f.read_text()) == {
+    assert json.loads(f.read_text(encoding="utf-8")) == {
         "subscriptions": {"heard+airpods": True, "heard+macbook": True}}
     (entry,) = _log_lines(tree)
     assert (entry["event"], entry["variable"], entry["key"], entry["tool"]) == (
@@ -514,13 +515,13 @@ def test_a_space_separated_list_reads_as_tm_kick_writes_it(tree):
     which is how sessionmail reads it; a comma-only split made one bogus box
     (the 3.4 blocker, 2030-12-08)."""
     _birth(tree, {"SESSIONMAIL_SUBSCRIBE": "super.p p"})
-    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text()) == {
+    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text(encoding="utf-8")) == {
         "subscriptions": {"super.p": True, "p": True}}
 
 
 def test_commas_and_spaces_mix(tree):
     _birth(tree, {"SESSIONMAIL_SUBSCRIBE": " a,b  c ,\td, "})
-    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text()) == {
+    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text(encoding="utf-8")) == {
         "subscriptions": {"a": True, "b": True, "c": True, "d": True}}
 
 
@@ -539,14 +540,14 @@ def test_an_unnamed_variable_stays_environment(tree):
 
 def test_each_key_type_reads_its_string(tree):
     _birth(tree, {"SESSIONMAIL_HOOKS": "yes", "SESSIONMAIL_PAGE_AGE_SECONDS": "60"})
-    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text()) == {
+    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text(encoding="utf-8")) == {
         "hooks": True, "page": {"age": 60}}
 
 
 def test_a_value_that_cannot_be_read_is_refused_and_the_rest_written(tree):
     entries = _birth(tree, {"SESSIONMAIL_PAGE_AGE_SECONDS": "soon",
                             "SESSIONMAIL_SUBSCRIBE": "heard+airpods"})
-    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text()) == {
+    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text(encoding="utf-8")) == {
         "subscriptions": {"heard+airpods": True}}
     refused = [e for e in entries if e["event"] == "env-refused"]
     assert [e["variable"] for e in refused] == ["SESSIONMAIL_PAGE_AGE_SECONDS"]
@@ -568,7 +569,7 @@ def test_the_birth_file_is_private(tree):
 def test_a_file_already_there_is_kept_read_once(tree):
     f = w(session(tree) / "mail.d" / "50-env.json", {"subscriptions": {"old": True}})
     entries = _birth(tree, {"SESSIONMAIL_SUBSCRIBE": "heard+airpods"})
-    assert json.loads(f.read_text()) == {"subscriptions": {"old": True}}
+    assert json.loads(f.read_text(encoding="utf-8")) == {"subscriptions": {"old": True}}
     assert [e["event"] for e in entries] == ["env-kept"]
 
 
@@ -627,7 +628,7 @@ def test_birth_main_runs_as_the_launch_script_runs_it(tree):
     done = subprocess.run([sys.executable, "-I", "-c", settings.BIRTH_ENTRY, "--dir", str(sdir)],
                           env=env, capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
-    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text()) == {
+    assert json.loads((session(tree) / "mail.d" / "50-env.json").read_text(encoding="utf-8")) == {
         "subscriptions": {"heard+carcar": True}}
 
 
@@ -723,11 +724,11 @@ def test_legacy_log_dir_is_the_old_location_and_the_pointer_names_an_old_file(tm
     assert settings.legacy_log_pointer("pane-state.log", env) == []    # absent: no line
     assert not old.exists()                                             # and nothing made
     old.mkdir(parents=True)
-    (old / "pane-state.log").write_text("x\n")
+    (old / "pane-state.log").write_text("x\n", encoding="utf-8")
     assert settings.legacy_log_pointer("pane-state.log", env) == [
         f"old log  {old / 'pane-state.log'} (no longer written)"]
     assert settings.legacy_log_pointer("sound-engine.log", env) == []  # only the file that exists
-    assert (old / "pane-state.log").read_text() == "x\n"              # read only
+    assert (old / "pane-state.log").read_text(encoding="utf-8") == "x\n"              # read only
 
 
 def test_no_writer_spells_a_log_path_and_only_legacy_log_dir_names_the_old_one():
@@ -736,10 +737,10 @@ def test_no_writer_spells_a_log_path_and_only_legacy_log_dir_names_the_old_one()
     src = Path(__file__).resolve().parents[1] / "src"
     hits = [(p.relative_to(src), n, line) for p in sorted(src.rglob("*"))
             if p.suffix in (".py", ".swift", ".sh") for n, line in
-            enumerate(p.read_text().splitlines(), 1)
+            enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
             if "Library/Logs" in line or '"Logs"' in line]
     assert {str(p) for p, _, _ in hits} == {"sessiontools/settings.py"}, hits
-    body = Path(settings.__file__).read_text().split("def legacy_log_dir", 1)[1]
+    body = Path(settings.__file__).read_text(encoding="utf-8").split("def legacy_log_dir", 1)[1]
     body = body.split("\ndef ", 1)[0]
     assert len(hits) == sum(("Library/Logs" in x or '"Logs"' in x) for x in body.splitlines())
 
@@ -900,7 +901,7 @@ def test_a_dot_named_schema_alone_is_found_listed_read_at_birth_and_checked(tree
     assert [k.variable for k in settings.env_keys("mouth")] == ["MOUTH_VOICE"]
     _mouth_birth(tree, {"MOUTH_VOICE": "af_sky"})
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text()) == {"voice": "af_sky"}
+    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
     pytest.importorskip("jsonschema")
     problems = settings.check_schema("mouth", {"voice": 3}, {("voice",): "x.json"})
     assert len(problems) == 1 and problems[0].startswith("voice: 3 is not of type 'string'")
@@ -925,7 +926,7 @@ def test_both_names_the_dot_name_is_read_and_the_other_is_reported(tree):
                          "tool": "mouth", "read": str(dot), "not_read": str(visible)}]
     assert shadowed[0] in _log_lines(tree)
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text()) == {"voice": "af_sky"}     # never the old name's
+    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}     # never the old name's
 
 
 def test_the_override_directory_alone_is_found_listed_and_read_at_birth(tree, monkeypatch):
@@ -940,7 +941,7 @@ def test_the_override_directory_alone_is_found_listed_and_read_at_birth(tree, mo
     _mouth_birth(tree, {"MOUTH_VOICE": "af_sky",
                         "VOICEMODE_MOUTH_SETTINGS": str(elsewhere / "mouth.json")})
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text()) == {"voice": "af_sky"}
+    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
 
 
 def test_the_override_takes_a_tilde_against_the_env_home(tree):
@@ -1207,7 +1208,7 @@ def test_the_host_layer_and_schema_follow_the_current_name_over_the_old(tree, mo
                                   "MOUTH_VOICE": "af_sky", "MOUTH_VOICE_OLD": "nope"})
     assert [e["event"] for e in entries] == ["env-at-birth"]
     f = session(tree) / "mouth.d" / "50-env.json"
-    assert json.loads(f.read_text()) == {"voice": "af_sky"}
+    assert json.loads(f.read_text(encoding="utf-8")) == {"voice": "af_sky"}
 
 
 def test_an_empty_current_name_hides_the_old_and_the_default_dir_is_read(tree, monkeypatch):
@@ -1782,7 +1783,7 @@ def test_d9_no_kit_root_or_an_empty_one_finds_nothing_and_says_nothing(tree):
     assert not settings.kit_root().exists()
     assert settings.discovered_tools() == ([], [])
     settings.kit_root().mkdir()
-    (settings.kit_root() / "a-file").write_text("x")
+    (settings.kit_root() / "a-file").write_text("x", encoding="utf-8")
     assert settings.discovered_tools() == ([], [])
 
 

@@ -200,12 +200,12 @@ def test_checker_flags(text):
 
 def test_unresolved_flags_a_missing_path_and_a_missing_heading(tmp_path):
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "x.md").write_text("# Title\n\n## The `y` part\n")
-    (tmp_path / "LICENSE").write_text("text\n")
+    (tmp_path / "docs" / "x.md").write_text("# Title\n\n## The `y` part\n", encoding="utf-8")
+    (tmp_path / "LICENSE").write_text("text\n", encoding="utf-8")
     page = tmp_path / "README.md"
     text = ("# Readme\n\n[a](docs/x.md) [b](docs/x.md#the-y-part) [c](LICENSE)"
             " [d](#readme) [e](docs/nope.md) [f](docs/x.md#nope) [g](#nope)\n")
-    page.write_text(text)
+    page.write_text(text, encoding="utf-8")
     assert unresolved(page, text) == [
         "docs/nope.md (no such path)",
         "docs/x.md#nope (no such heading)",

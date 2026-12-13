@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo
 from test_account_status import (  # noqa: F401 - the autouse walls
     World,
     _no_keychain_no_pass_no_claude_no_exporter,
@@ -109,7 +110,7 @@ def test_the_real_cap_is_32_mb():
 
 
 def test_a_fifo_is_refused_without_hanging(tmp_path):
-    os.mkfifo(tmp_path / ".claude.json")
+    mkfifo(tmp_path / ".claude.json")
     found = pf.read_profile(tmp_path)
     assert found.email is None and "not a regular file" in found.reason
 

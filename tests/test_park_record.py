@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from conftest import ANCHOR_SUMMER
 
 from sessiontools import park
@@ -113,11 +114,12 @@ def test_write_then_read_is_the_same_record(seat_dir):
     assert path == seat_dir / "park.json"
     back, why = park.read(path, SID)
     assert why == "" and back == r
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     assert data["v"] == 1 and data["clean"] is True
     assert "deadline" not in json.dumps(data)
 
 
+@posix_modes
 def test_write_is_0600_and_writes_nothing_else(seat_dir):
     before = sorted(p.name for p in seat_dir.iterdir())
     park.write(record(T0 + 100, T0))
@@ -186,7 +188,7 @@ def _good() -> dict:
 def test_anything_less_than_a_whole_v1_record_is_not_a_record(seat_dir, change, why):
     data = change(_good())
     path = seat_dir / "park.json"
-    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     got, reason = park.read(path, SID)
     assert got is None
     assert reason.startswith("park.json unreadable: ") and why in reason
@@ -309,7 +311,7 @@ def test_read_transcript_finds_it_and_misses_quietly(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECTS_DIR", str(projects))
     assert park.read_transcript(SID, "/seat/cwd") is None
     (projects / "-seat-cwd").mkdir(parents=True)
-    (projects / "-seat-cwd" / f"{SID}.jsonl").write_text(json.dumps(human(T0 + 1)) + "\n")
+    (projects / "-seat-cwd" / f"{SID}.jsonl").write_text(json.dumps(human(T0 + 1)) + "\n", encoding="utf-8")
     got = park.read_transcript(SID, "/seat/cwd")
     assert got is not None and len(got.turns) == 1
 

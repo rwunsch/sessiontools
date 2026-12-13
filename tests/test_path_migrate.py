@@ -53,21 +53,21 @@ def old_layout(home: Path) -> dict[str, Path]:
     a folder link and a dangling link inside state."""
     state = home / ".session/state"
     (state / "list").mkdir(parents=True)
-    (state / "list/snapshot.json").write_text('{"rows": []}')
+    (state / "list/snapshot.json").write_text('{"rows": []}', encoding="utf-8")
     (state / "holders").mkdir()
-    (state / "holders/scout.json").write_text('{"pid": 1}')
+    (state / "holders/scout.json").write_text('{"pid": 1}', encoding="utf-8")
     (state / "default-model/backups").mkdir(parents=True)
-    (state / "default-model/log.jsonl").write_text("{}\n")
-    (state / "reap.log").write_text("one line\n")
+    (state / "default-model/log.jsonl").write_text("{}\n", encoding="utf-8")
+    (state / "reap.log").write_text("one line\n", encoding="utf-8")
     elsewhere = home / "elsewhere"
     elsewhere.mkdir()
-    (elsewhere / "f").write_text("x")
+    (elsewhere / "f").write_text("x", encoding="utf-8")
     os.symlink(elsewhere / "f", state / "file-link")
     os.symlink(elsewhere, state / "dir-link")
     os.symlink(home / "gone", state / "dangling")
     sound = home / ".local/share/sessiontools/sound"
     (sound / "bin").mkdir(parents=True)
-    (sound / "bin/sound-event").write_text("#!/bin/sh\n")
+    (sound / "bin/sound-event").write_text("#!/bin/sh\n", encoding="utf-8")
     (home / ".session/sessions").mkdir()           # wave 4: never touched
     return {"state": state, "sound": sound, "elsewhere": elsewhere}
 
@@ -90,7 +90,7 @@ def test_moves_once_then_is_a_no_op(tmp_path):
         assert new.is_dir() and not new.is_symlink()
         assert settings.leaf_path(leaf, env) == (new, "new")
         assert settings.leaf_stranded(leaf, env) is None
-    assert (new_state / "list/snapshot.json").read_text() == '{"rows": []}'
+    assert (new_state / "list/snapshot.json").read_text(encoding="utf-8") == '{"rows": []}'
     assert (new_sound / "bin/sound-event").exists()
     assert (tmp_path / ".session/sessions").is_dir()             # wave 4 untouched
     before = tree_hash(tmp_path)
@@ -109,7 +109,7 @@ def test_symlinks_move_as_links_with_the_same_target(tmp_path):
     for n, target in want.items():
         assert os.path.islink(new / n) and os.readlink(new / n) == target
     assert not os.path.exists(new / "dangling")                  # still dangling
-    assert (old["elsewhere"] / "f").read_text() == "x"           # the target never moved
+    assert (old["elsewhere"] / "f").read_text(encoding="utf-8") == "x"           # the target never moved
     assert {d["path"]: d["target"] for d in r["leaves"][0].links} == want
 
 
@@ -447,7 +447,7 @@ def test_a_relative_link_inside_the_leaf_moves_and_still_resolves(tmp_path):
     assert (r["refused"], r["failed"]) == ([], None)
     new = settings.leaf_new("state", env)
     assert os.readlink(new / "inner") == "list/snapshot.json"
-    assert (new / "inner").read_text() == '{"rows": []}'
+    assert (new / "inner").read_text(encoding="utf-8") == '{"rows": []}'
     assert (new / "holders/up-in/snapshot.json").exists()
     assert os.readlink(new / "inner-dangling") == "missing"
     assert not os.path.exists(new / "inner-dangling")

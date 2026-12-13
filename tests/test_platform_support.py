@@ -27,8 +27,8 @@ def test_a_bare_posix_tool_with_no_such_program_on_path_is_a_skip(tmp_path):
 
 
 def test_a_hash_bang_stub_on_path_is_a_skip_but_a_plain_file_is_not(tmp_path):
-    (tmp_path / "passage").write_text("#!/bin/sh\nexit 0\n")
-    (tmp_path / "plain").write_text("MZ not a script")
+    (tmp_path / "passage").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (tmp_path / "plain").write_text("MZ not a script", encoding="utf-8")
     env = {"env": {"PATH": str(tmp_path)}}
     assert "#! script (passage)" in posix_only_reason((["passage", "ls"],), env, windows=True)
     assert posix_only_reason((["plain"],), env, windows=True) is None

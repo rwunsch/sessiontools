@@ -119,10 +119,10 @@ def test_render_item_matches_the_one_oq_b_fixture(capsys, tmp_path):
     """The field set is pinned by tests/fixtures/keychain-item.json: answer
     OQ-B by editing ITEM_TEMPLATE and that file together."""
     token = synthetic_token()
-    expected = json.loads(FIXTURE.read_text())
+    expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
     expected[kc.ITEM_KEY][kc.TOKEN_KEY] = token
     assert json.loads(kc.render_item(token)) == expected
-    shape = json.loads(FIXTURE.read_text())
+    shape = json.loads(FIXTURE.read_text(encoding="utf-8"))
     assert shape[kc.ITEM_KEY].pop(kc.TOKEN_KEY) == "<TOKEN>"
     template = json.loads(json.dumps(kc.ITEM_TEMPLATE))
     assert template[kc.ITEM_KEY].pop(kc.TOKEN_KEY) is None

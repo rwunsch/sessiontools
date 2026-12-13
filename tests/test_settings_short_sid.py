@@ -53,7 +53,7 @@ def test_an_ambiguous_prefix_is_refused_naming_both(root):
 
 
 def test_a_file_under_the_root_is_not_a_candidate(root):
-    (root / "cdc8-not-a-dir").write_text("x")
+    (root / "cdc8-not-a-dir").write_text("x", encoding="utf-8")
     assert settings.resolve_sid("cdc8") == (SID, None)
 
 

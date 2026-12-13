@@ -436,7 +436,7 @@ def acquire(path: Path) -> int | None:
 def holder(path: Path) -> str:
     """Who holds PATH's lock, as the holder wrote it; "unknown" if unreadable."""
     try:
-        return path.read_text().strip() or "unknown"
+        return path.read_text(encoding="utf-8").strip() or "unknown"
     except OSError:
         return "unknown"
 

@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import utime_nofollow
 from platform_support import write_text
 from settings_support import host as host_dir
 
@@ -89,7 +90,7 @@ def age(tree: Path, seconds: float = 30) -> None:
     then = time.time() - seconds
     for dirpath, dirs, files in os.walk(tree):
         for name in dirs + files:
-            os.utime(Path(dirpath, name), (then, then), follow_symlinks=False)
+            utime_nofollow(Path(dirpath, name), (then, then))
 
 
 def touch_now(path: Path) -> None:
@@ -103,7 +104,7 @@ def stamp(tree: Path) -> Path:
 
 
 def listed(tree: Path) -> list[str]:
-    return stamp(tree).read_text().splitlines()
+    return stamp(tree).read_text(encoding="utf-8").splitlines()
 
 
 # --- the shim, with python starts counted ----------------------------------------
@@ -119,7 +120,7 @@ def marked_python(tmp_path: Path) -> tuple[Path, Path]:
 
 def starts(mark: Path) -> int:
     try:
-        return len(mark.read_text().split())
+        return len(mark.read_text(encoding="utf-8").split())
     except FileNotFoundError:
         return 0
 
@@ -272,7 +273,7 @@ def test_a_stamp_whose_list_has_no_final_newline_still_reads_every_path(tree):
     age(tree)
     off = stamp(tree)
     off.parent.mkdir(parents=True)
-    off.write_text(f"/nonexistent/a\n{target}")              # no final newline
+    off.write_text(f"/nonexistent/a\n{target}", encoding="utf-8")              # no final newline
     then = time.time() - 10
     os.utime(off, (then, then))
     touch_now(target)
@@ -281,18 +282,18 @@ def test_a_stamp_whose_list_has_no_final_newline_still_reads_every_path(tree):
 
 
 def test_the_hooks_find_the_session_dir_through_one_shared_copy():
-    text = SESSION_DIR_SH.read_text()
+    text = SESSION_DIR_SH.read_text(encoding="utf-8")
     assert "leaf() {" in text and "session_dir() {" in text
     assert not os.access(SESSION_DIR_SH, os.X_OK), "a sourced fragment, not a hook"
     for hook in (SHIM, BUSY):
-        body = hook.read_text()
+        body = hook.read_text(encoding="utf-8")
         assert '. "$here/session-dir.sh"' in body, hook.name
         assert "leaf() {" not in body, hook.name
 
 
 def test_the_shim_tests_no_settle_variable():
     """R7: the shim's variable test became the OFF stamp."""
-    code = [x for x in SHIM.read_text().splitlines() if not x.lstrip().startswith("#")]
+    code = [x for x in SHIM.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("#")]
     assert not [x for x in code if "SETTLE" in x]
 
 
@@ -471,7 +472,7 @@ def test_a_cache_that_cannot_be_read_is_a_miss(tree):
     record(tree, agent=AGENT, agent_file=str(md))
     w(session_dir(tree) / SS.ROOT / SS.AGENT_CACHE, "{broken")
     assert SS.read(SID, env_of(tree)).soft.say == "real"
-    cached = json.loads((session_dir(tree) / SS.ROOT / SS.AGENT_CACHE).read_text())
+    cached = json.loads((session_dir(tree) / SS.ROOT / SS.AGENT_CACHE).read_text(encoding="utf-8"))
     assert cached["section"] == {"settle": {"soft": {"at": "1k", "say": "real"}}}
 
 

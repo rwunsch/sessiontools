@@ -82,10 +82,10 @@ class Home:
         store = root / "store"
         store.mkdir()
         git(store, "init", "-q")
-        (store / ".gitignore").write_text("**/worktree/\n")
+        (store / ".gitignore").write_text("**/worktree/\n", encoding="utf-8")
         self.task = store / "projects" / "p" / "tasks" / "WEB-9_feat_x"
         self.task.mkdir(parents=True)
-        (self.task / "README.md").write_text("---\ntask_id: WEB-9\ntitle: x\nstatus: active\n---\n")
+        (self.task / "README.md").write_text("---\ntask_id: WEB-9\ntitle: x\nstatus: active\n---\n", encoding="utf-8")
         git(store, "add", "-A")
         git(store, "commit", "-q", "-m", "seed")
         wt = self.task / "worktree"
@@ -120,7 +120,7 @@ class Home:
         d = Path(self.env["CLAUDE_PROJECTS_DIR"]) / window.encode_dir(str(self.task))
         d.mkdir(parents=True, exist_ok=True)
         lines = self.lines[sid] + list(extra)
-        (d / f"{sid}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+        (d / f"{sid}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
 
     def shell(self, command: str, sid: str = SID) -> int:
         """A tool shell under SID's claude process running COMMAND; its child's pid."""
@@ -172,7 +172,7 @@ def test_park_then_check_reads_parked_and_clean_and_both_exit_0(home, capsys):
     assert out.startswith("parked: yes, at ")
     assert "work ended" in out and "last work: Bash git commit -m x" in out
     assert "clean: yes" in out
-    data = json.loads(home.record.read_text())
+    data = json.loads(home.record.read_text(encoding="utf-8"))
     assert data["clean"] is True and data["letter"] == "<l@h>"
     assert data["work_ended_at"] == pytest.approx(T0 + 51)
     assert data["parked_at"] == PARK_AT
@@ -205,7 +205,7 @@ def test_a_park_that_is_not_clean_still_writes_and_exits_1(home, capsys):
     code, out = run(home, capsys, "--promise", "the verdict at six")
     assert code == park.EXIT_NOT_CLEAN
     assert "clean: no" in out and lines_of(out)["promises"] == park.FAIL
-    assert json.loads(home.record.read_text())["clean"] is False
+    assert json.loads(home.record.read_text(encoding="utf-8"))["clean"] is False
     code, out = run(home, capsys, "--check", now=PARK_AT + 5)
     assert code == park.EXIT_NOT_CLEAN and out.startswith("parked: yes")
 
@@ -246,7 +246,7 @@ def test_work_after_the_park_is_exit_3(home, capsys):
 
 
 def test_an_unreadable_record_is_exit_3(home, capsys):
-    home.record.write_text("{not json")
+    home.record.write_text("{not json", encoding="utf-8")
     code, out = run(home, capsys, "--check")
     assert code == park.EXIT_NOT_PARKED and out.startswith("parked: no (park.json unreadable")
 
@@ -335,13 +335,13 @@ def test_usage_errors_exit_2_and_write_nothing(home, capsys, argv):
 
 FIXTURES = {
     "clean": lambda h: None,
-    "dirty tree": lambda h: (h.task / "worktree" / "new.txt").write_text("x"),
+    "dirty tree": lambda h: (h.task / "worktree" / "new.txt").write_text("x", encoding="utf-8"),
     "work": lambda h: h.shell("make test"),
     "claim": lambda h: ((h.task / "harness" / ".claim").mkdir(parents=True),
                         (h.task / "harness" / ".claim" / "do-1.json").write_text(json.dumps(
-                            {"slice_id": "do-1", "session_id": SID, "released_at": None}))),
+                            {"slice_id": "do-1", "session_id": SID, "released_at": None}), encoding="utf-8")),
     "mail": lambda h: ([(h.mail / SID / d).mkdir(parents=True) for d in ("new", "cur", "tmp")],
-                       (h.mail / SID / "new" / "1.M1.h").write_text("Message-ID: <u@h>\n\nhi\n")),
+                       (h.mail / SID / "new" / "1.M1.h").write_text("Message-ID: <u@h>\n\nhi\n", encoding="utf-8")),
     "turn after": lambda h: h.lines[SID].append(human(PARK_AT + 60)),
 }
 
@@ -408,7 +408,7 @@ def test_keep_until_is_written_and_shown(home, capsys):
     code, out = run(home, capsys, "--no-promises", "--keep-until", t, "--why", "the verdict",
                     now=datetime.fromisoformat(t).timestamp() - 3600)
     assert code == park.EXIT_CLEAN, out
-    data = json.loads(home.record.read_text())
+    data = json.loads(home.record.read_text(encoding="utf-8"))
     assert data["keep_until"] == datetime.fromisoformat(t).timestamp()
     assert data["keep_why"] == "the verdict"
     assert "keep until: " in out and "(why: the verdict)" in out
@@ -417,7 +417,7 @@ def test_keep_until_is_written_and_shown(home, capsys):
 
 def test_keep_until_takes_a_z(home, capsys):
     run(home, capsys, "--no-promises", "--keep-until", FAR_Z, "--why", "x")
-    assert json.loads(home.record.read_text())["keep_until"] == pytest.approx(FAR_FUTURE.timestamp())
+    assert json.loads(home.record.read_text(encoding="utf-8"))["keep_until"] == pytest.approx(FAR_FUTURE.timestamp())
 
 
 @pytest.mark.parametrize("argv", [
@@ -438,29 +438,29 @@ def test_a_bad_keep_until_is_exit_2_and_writes_nothing(home, capsys, argv):
 
 def test_a_re_park_without_keep_until_clears_it(home, capsys):
     run(home, capsys, "--no-promises", "--keep-until", FAR_Z, "--why", "x")
-    assert json.loads(home.record.read_text())["keep_until"] is not None
+    assert json.loads(home.record.read_text(encoding="utf-8"))["keep_until"] is not None
     run(home, capsys, "--no-promises", now=PARK_AT + 1)
-    data = json.loads(home.record.read_text())
+    data = json.loads(home.record.read_text(encoding="utf-8"))
     assert data["keep_until"] is None and data["keep_why"] is None
 
 
 def test_keep_until_never_moves_work_ended_at(home, capsys):
     run(home, capsys, "--no-promises")
-    first = json.loads(home.record.read_text())["work_ended_at"]
+    first = json.loads(home.record.read_text(encoding="utf-8"))["work_ended_at"]
     run(home, capsys, "--no-promises", "--keep-until", FAR_Z, "--why", "x",
         now=PARK_AT + 1)
-    assert json.loads(home.record.read_text())["work_ended_at"] == first
+    assert json.loads(home.record.read_text(encoding="utf-8"))["work_ended_at"] == first
 
 
 # --- parking buys no time, through the verb (R5) -------------------------------------------------
 
 def test_a_re_park_with_no_work_since_keeps_work_ended_at(home, capsys):
     run(home, capsys, "--no-promises")
-    first = json.loads(home.record.read_text())
+    first = json.loads(home.record.read_text(encoding="utf-8"))
     home.lines[SID] += [result(PARK_AT + 1, "toolu_p"), use(PARK_AT + 20, "toolu_p2",
                                                             "session park --no-promises")]
     run(home, capsys, "--no-promises", now=PARK_AT + 21)
-    again = json.loads(home.record.read_text())
+    again = json.loads(home.record.read_text(encoding="utf-8"))
     assert again["work_ended_at"] == first["work_ended_at"]
     assert again["work_ended_why"].startswith("carried from the park at ")
     assert again["parked_at"] == PARK_AT + 21

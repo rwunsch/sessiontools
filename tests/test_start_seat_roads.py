@@ -336,7 +336,7 @@ def test_named_seat_resume_opens_no_system_prompt_door(tmp_path, macos, work):
     session keeps the prompt it was born with, MEASURED in f02)."""
     env = seat_env(tmp_path)
     (tmp_path / "agents" / f"{SEAT}.md").write_text(
-        "---\ndescription: mine\n---\nYou are my default seat.\n")
+        "---\ndescription: mine\n---\nYou are my default seat.\n", encoding="utf-8")
     seat, _said = named(env, SEAT, "--resume", SID)
     plan = assemble(seat.launch, seat.minted)
     assert "--append-system-prompt-file" not in plan.argv
@@ -349,7 +349,7 @@ def test_named_seat_resume_opens_no_system_prompt_door(tmp_path, macos, work):
 def born(env: dict, sid: str, data: dict) -> None:
     path = Path(env["SESSIONS_DIR"], sid, BIRTH_SETTINGS)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
 
 
 def dash_resume(env: dict, monkeypatch, capsys, *flags: str) -> tuple[int, str]:
@@ -552,8 +552,8 @@ def race(tmp_path: Path, launches: list[tuple[list[str], dict]]) -> tuple[list, 
     record.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "claude").write_text(SEAT_STUB % {"dir": record})
-    (bin_dir / "message").write_text(PER_LAUNCH_MESSAGE)
+    (bin_dir / "claude").write_text(SEAT_STUB % {"dir": record}, encoding="utf-8")
+    (bin_dir / "message").write_text(PER_LAUNCH_MESSAGE, encoding="utf-8")
     for stub in bin_dir.iterdir():
         stub.chmod(0o755)
     base = clean_env(**seat_env(tmp_path, path=f"{bin_dir}{os.pathsep}{os.environ['PATH']}"))
@@ -576,7 +576,7 @@ def race(tmp_path: Path, launches: list[tuple[list[str], dict]]) -> tuple[list, 
     finally:
         (record / "release").touch()
     results = [(run.wait(timeout=60), run.communicate()[1]) for run in runs]
-    argvs = {path.name.split(".")[1]: path.read_text().split("\0")[:-1]
+    argvs = {path.name.split(".")[1]: path.read_text(encoding="utf-8").split("\0")[:-1]
              for path in record.glob("argv.*")}
     return results, argvs
 
@@ -617,8 +617,8 @@ def test_tmux_named_start_claims_the_pane(tmp_path):
                    "SESSION_SIDECAR_DIR": str(tmp_path / "sidecars")})
     assert result.returncode == 0, result.stderr
     assert pane_ran(record, window_id_of(result.stdout)), result.stderr
-    claim = json.loads((state / "holders" / f"{SEAT}.json").read_text())
-    assert claim["pid"] == int((record / "pid").read_text())     # the vendor, in the pane
+    claim = json.loads((state / "holders" / f"{SEAT}.json").read_text(encoding="utf-8"))
+    assert claim["pid"] == int((record / "pid").read_text(encoding="utf-8"))     # the vendor, in the pane
     assert claim["pane"].startswith("%") and claim["via"] == default_seat.VIA_NAMED
-    assert claim["sessionId"] == (record / "session-id-env").read_text()
+    assert claim["sessionId"] == (record / "session-id-env").read_text(encoding="utf-8")
     assert holders.claim_is_live(claim, procs.table())

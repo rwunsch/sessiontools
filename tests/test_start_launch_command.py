@@ -48,7 +48,7 @@ AWKWARD = [
 
 
 def command_fields(directory: Path) -> dict[str, str]:
-    return parse_command((directory / RECORD_DIR / COMMAND_FILE).read_text())
+    return parse_command((directory / RECORD_DIR / COMMAND_FILE).read_text(encoding="utf-8"))
 
 
 # ---------- the pure half: the line, the dir, render and parse -----------------
@@ -174,7 +174,7 @@ def test_nothing_after_the_record_inherits_the_line_and_the_env_file_omits_it(tm
         tmp_path, awkward_record(session, entered_line(["reviewer", "zebrafish"])),
         tail=f'echo "after=${{{LAUNCH_COMMAND_ENV}-unset}}/${{{LAUNCH_DIR_ENV}-unset}}"')
     assert result.stdout.strip() == "after=unset/unset", result.stdout
-    env_text = (session / RECORD_DIR / ENV_FILE).read_text()
+    env_text = (session / RECORD_DIR / ENV_FILE).read_text(encoding="utf-8")
     assert LAUNCH_COMMAND_ENV not in env_text and LAUNCH_DIR_ENV not in env_text
     assert "zebrafish" not in env_text
 
@@ -339,7 +339,7 @@ def test_a_keyed_tmux_launch_records_the_entered_line_in_the_pane(tmp_path):
                                          extra_env={"SESSION_KEY_INIT": stub})
     assert result.returncode == 0, result.stderr
     assert pane_ran(rec, window_id_of(result.stdout)), result.stdout
-    session = tmp_path / "agents" / "sessions" / (rec / "session-id-env").read_text()
+    session = tmp_path / "agents" / "sessions" / (rec / "session-id-env").read_text(encoding="utf-8")
     fields = command_fields(session)
     assert fields["launch_command"] == "session start --tmux-target eng --keyed scout"
     assert "--session-id" not in fields["launch_command"]
@@ -364,7 +364,7 @@ def test_a_fresh_home_records_under_the_tools_state_sessions_leaf(tmp_path, monk
                                    extra_env={"HOME": str(home)},
                                    drop_env=("SESSIONS_DIR",))
     assert result.returncode == 0, result.stderr
-    sid = (rec / "session-id-env").read_text()
+    sid = (rec / "session-id-env").read_text(encoding="utf-8")
     leaf = home / ".sessionkit" / "tools" / "state" / "sessions"
     assert (leaf / sid / RECORD_DIR / COMMAND_FILE).is_file(), sorted(
         str(p.relative_to(home)) for p in home.rglob("*"))

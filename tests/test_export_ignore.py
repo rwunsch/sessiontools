@@ -78,7 +78,7 @@ def repo(tmp_path_factory) -> Path:
     for rel in KEPT + DROPPED:
         path = repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"{rel}\n")
+        path.write_text(f"{rel}\n", encoding="utf-8")
     shutil.copyfile(ATTRS, repo / ".gitattributes")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "fixture")
@@ -134,7 +134,7 @@ PATHLIKE = re.compile(r"/|\.(md|py|toml|ya?ml|json|txt)$")
 
 
 def agents_md_paths() -> list[str]:
-    text = (ROOT / "AGENTS.md").read_text()
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     spans = re.findall(r"`([^`\n]+)`", text)
     links = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r"^\[[^\]]+\]:\s*(\S+)", text, re.MULTILINE)
     return [s.strip() for s in spans + links if PATHLIKE.search(s.strip()) and " " not in s.strip()]
@@ -153,7 +153,7 @@ def test_agents_md_names_no_path_the_archive_leaves_out(repo):
 
 def test_agents_md_says_the_specs_in_words():
     # the rule stays in AGENTS.md; only the directory names move out
-    text = (ROOT / "AGENTS.md").read_text()
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "REFER TO THE SPECS" in text
     assert "openspec" not in text.lower()
     assert "RATIFIED" in text and "PROPOSED" in text
@@ -168,7 +168,7 @@ def test_agents_md_says_the_specs_in_words():
 )
 def test_claude_md_carries_the_spec_map():
     # the map AGENTS.md no longer names lives below the import, not nowhere
-    lines = (ROOT / "CLAUDE.md").read_text().splitlines()
+    lines = (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
     assert lines[0] == "@AGENTS.md"
     body = "\n".join(lines[1:])
     for path in ("openspec/specs/", "openspec/changes/", "openspec/RATIFICATION.md"):

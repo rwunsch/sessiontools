@@ -53,9 +53,9 @@ def copy_project(dst: Path) -> Path:
 
 def edit_pyproject(project: Path, pattern: str, repl: str) -> None:
     path = project / "pyproject.toml"
-    text, n = re.subn(pattern, repl, path.read_text(), count=1, flags=re.MULTILINE)
+    text, n = re.subn(pattern, repl, path.read_text(encoding="utf-8"), count=1, flags=re.MULTILINE)
     assert n == 1, f"pattern {pattern!r} not found in the copied pyproject.toml"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
 
 
 def bump_version(project: Path) -> None:

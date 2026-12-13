@@ -101,7 +101,7 @@ class World:
             data["tmux"] = tmux_field
         path = cc.sidecar_dir() / f"{pid}.json"
         # a new size moves the stamp even within one mtime tick
-        path.write_text(json.dumps(data) + " " * (len(status) + len(self.writes)))
+        path.write_text(json.dumps(data) + " " * (len(status) + len(self.writes)), encoding="utf-8")
 
     def kill(self, pid: int) -> None:
         for child in [p for p in self.table.values() if p.ppid == pid]:
@@ -377,7 +377,7 @@ def test_a_busy_seat_with_a_turn_mark_runs_no_second_ps(monkeypatch, tmp_path):
     mark = turn.mark_path(sid)
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(json.dumps({"v": 1, "at": T0 + 200, "harness": "claude-code",
-                                "event": "Stop", "background": 1}) + "\n")
+                                "event": "Stop", "background": 1}) + "\n", encoding="utf-8")
     pub = w.publisher()
     [t] = pub.tick()
     assert t.new == cc.Reading("BUSY", "turn") and w.counts["ps"] == 1
@@ -517,7 +517,7 @@ def test_a_tick_that_raises_is_logged_and_the_loop_goes_on():
 def _host(data):
     d = host(os.environ["HOME"], "session")
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "session.json"), "w") as f:
+    with open(os.path.join(d, "session.json"), "w", encoding="utf-8") as f:
         json.dump(data, f)
 
 

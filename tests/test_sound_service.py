@@ -56,10 +56,10 @@ def fake_swiftc(tmp: Path, *, fail: bool = False) -> str:
     """A swiftc that writes a stub binary to its -o path (or fails like one)."""
     f = tmp / ("swiftc-fail" if fail else "swiftc")
     if fail:
-        f.write_text("#!/bin/sh\necho 'engine.swift:1:1: error: boom' >&2\nexit 1\n")
+        f.write_text("#!/bin/sh\necho 'engine.swift:1:1: error: boom' >&2\nexit 1\n", encoding="utf-8")
     else:
         f.write_text('#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\n'
-                     'printf "#!/bin/sh\\nexit 0\\n" > "$2"\n')
+                     'printf "#!/bin/sh\\nexit 0\\n" > "$2"\n', encoding="utf-8")
     f.chmod(0o755)
     return str(f)
 
@@ -177,7 +177,7 @@ def test_the_plist_passes_the_sessions_root_python_resolves(monkeypatch, tmp_pat
     old.unlink()
     old.mkdir()
     assert service.engine_sessions() == old                                        # old real wins
-    src = (REPO / "src/sessiontools/sound/engine.swift").read_text()
+    src = (REPO / "src/sessiontools/sound/engine.swift").read_text(encoding="utf-8")
     assert '"--sessions": sessions = value()' in src                               # it takes it
 
 
@@ -191,7 +191,7 @@ def test_log_path_is_the_tools_log_dir_under_home(tmp_path):
 def test_the_plist_port_is_the_one_constant(monkeypatch):
     """python's PORT, the engine's default and the plist's --port agree, and
     the test override moves the plist too."""
-    src = (REPO / "src/sessiontools/sound/engine.swift").read_text()
+    src = (REPO / "src/sessiontools/sound/engine.swift").read_text(encoding="utf-8")
     assert f"let defaultPort = {sound.PORT}" in src
     monkeypatch.setenv(sound.PORT_ENV, "45000")
     assert service.plist()["ProgramArguments"][1:3] == ["--port", "45000"]
@@ -201,7 +201,7 @@ def test_the_throttle_outlasts_the_engines_restart_window():
     """do-003 review N5: the engine exits 3 when it cannot (re)start the
     output within `restartWithin`, and KeepAlive respawns it. The throttle
     keeps a host with no output device to one short try per THROTTLE s."""
-    src = (REPO / "src/sessiontools/sound/engine.swift").read_text()
+    src = (REPO / "src/sessiontools/sound/engine.swift").read_text(encoding="utf-8")
     m = re.search(r"let restartWithin = ([0-9.]+)", src)
     assert m, "engine.swift no longer names restartWithin"
     assert service.plist()["ThrottleInterval"] == service.THROTTLE == 30
@@ -448,8 +448,8 @@ def test_on_refuses_when_the_build_fails_and_keeps_the_old_binaries(fence, capsy
     bins = service.bin_dir()
     service.build()                                                 # a good build first (fake)
     before = {n: (bins / n).read_bytes() for n in service.SOURCES}
-    (bins / "sound-event.source-sha256").write_text("old\n")       # one stale: a rebuild is due
-    (bins / "sound-engine.source-sha256").write_text("old\n")
+    (bins / "sound-event.source-sha256").write_text("old\n", encoding="utf-8")       # one stale: a rebuild is due
+    (bins / "sound-engine.source-sha256").write_text("old\n", encoding="utf-8")
     monkeypatch.setattr(service, "swiftc", lambda: fake_swiftc(fence["tmp"], fail=True))
     rc, _, err = run(["on"], capsys)
     assert rc == 2 and "swiftc failed building" in err and "boom" in err
@@ -564,14 +564,14 @@ def test_on_then_off_leaves_one_file_enabled_true_then_false(fence, capsys):
     assert rc == 0, out + err
     assert f"service {service_json()} (enabled: true)" in out
     assert sorted(settings.services_dir().iterdir()) == [service_json()]
-    on = json.loads(service_json().read_text())
+    on = json.loads(service_json().read_text(encoding="utf-8"))
     assert list(on) == SERVICE_KEYS and on["enabled"] is True
-    assert service_json().read_text() == service_file.render(service.service_record(True))
+    assert service_json().read_text(encoding="utf-8") == service_file.render(service.service_record(True))
     rc, out, err = run(["off"], capsys)
     assert rc == 0, out + err
     assert f"service {service_json()} (enabled: false)" in out
     assert sorted(settings.services_dir().iterdir()) == [service_json()]     # kept
-    off = json.loads(service_json().read_text())
+    off = json.loads(service_json().read_text(encoding="utf-8"))
     assert off == {**on, "enabled": False}
 
 
@@ -580,7 +580,7 @@ def test_off_purge_keeps_the_service_file(fence, capsys):
     rc, out, err = run(["off", "--purge"], capsys)
     assert rc == 0, out + err
     assert list(service.bin_dir().iterdir()) == []                      # the binaries went
-    assert json.loads(service_json().read_text()) == service.service_record(False)
+    assert json.loads(service_json().read_text(encoding="utf-8")) == service.service_record(False)
 
 
 def test_moving_the_port_moves_the_plist_and_the_file(fence, capsys):
@@ -592,7 +592,7 @@ def test_moving_the_port_moves_the_plist_and_the_file(fence, capsys):
     assert f"<string>{fence['port']}</string>" in out                   # the plist's --port
     assert not settings.services_dir().exists() and not service.plist_path().exists()
     assert run(["on"], capsys)[0] == 0
-    assert plist_port() == json.loads(service_json().read_text())["port"] == fence["port"]
+    assert plist_port() == json.loads(service_json().read_text(encoding="utf-8"))["port"] == fence["port"]
 
 
 def test_the_service_file_is_written_beside_the_plist_before_the_load(fence, capsys):
@@ -613,13 +613,13 @@ def test_off_with_no_file_writes_one_disabled(fence, capsys):
     assert not service_json().exists()
     rc, out, _ = run(["off"], capsys)
     assert rc == 0 and "was not loaded" in out
-    assert json.loads(service_json().read_text())["enabled"] is False
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is False
 
 
 def test_a_failed_on_bootstrap_leaves_the_file_enabled(fence, capsys):
     fence["state"]["bootstrap_fail"] = 2
     assert run(["on"], capsys)[0] == 1
-    assert json.loads(service_json().read_text())["enabled"] is True
+    assert json.loads(service_json().read_text(encoding="utf-8"))["enabled"] is True
 
 
 @pytest.mark.parametrize("verb", ["on", "off"])
@@ -650,7 +650,7 @@ def test_a_refused_on_writes_no_service_file(fence, capsys, monkeypatch):
 def unwritable_services():
     """A file where the services folder goes: every write fails, for real."""
     settings.services_dir().parent.mkdir(parents=True, exist_ok=True)
-    settings.services_dir().write_text("not a folder\n")
+    settings.services_dir().write_text("not a folder\n", encoding="utf-8")
 
 
 def test_a_failed_service_write_on_still_loads_the_engine_and_exits_1(fence, capsys):
@@ -683,7 +683,7 @@ def test_a_failed_service_write_on_off_still_boots_out_and_exits_1(fence, capsys
 
 def test_the_help_and_the_page_name_the_file_and_quote_the_failure_line():
     line = service_file.COULD_NOT_WRITE.format(path="PATH", reason="REASON")
-    page = (REPO / "docs" / "sound-engine-agent.md").read_text()
+    page = (REPO / "docs" / "sound-engine-agent.md").read_text(encoding="utf-8")
     for text in (service.EPILOG, page):
         assert "~/.sessionkit/tools/services/sound-engine.json" in text
         assert line in text
@@ -723,18 +723,18 @@ def test_status_prints_the_new_log_and_points_at_an_old_one_only_while_it_exists
     assert "old log" not in out and "Library/Logs" not in out
     assert not old.parent.exists()                               # status made nothing
     old.parent.mkdir(parents=True)
-    old.write_text("x\n")
+    old.write_text("x\n", encoding="utf-8")
     rc, out, _ = run(["status"], capsys)
     assert rc == 0 and f"log    {new}" in out
     assert out.count("old log") == 1 and f"old log  {old} (no longer written)" in out
     s = json.loads(run(["status", "--json"], capsys)[1])
     assert s["log"] == str(new) and "old_log" not in s and str(old) not in json.dumps(s)
-    assert old.read_text() == "x\n"                             # never moved or deleted
+    assert old.read_text(encoding="utf-8") == "x\n"                             # never moved or deleted
 
 
 def test_status_text_names_a_stale_binary(fence, capsys):
     service.build()
-    (service.bin_dir() / "sound-event.source-sha256").write_text("old\n")
+    (service.bin_dir() / "sound-event.source-sha256").write_text("old\n", encoding="utf-8")
     rc, out, _ = run(["status"], capsys)
     assert rc == 0 and re.search(r"sound-event .*\(STALE", out) and "sound-engine" in out
 
@@ -771,7 +771,7 @@ def has_old(scenario: str) -> bool:
 def test_the_labels_are_the_kits_scheme_and_the_legacy_is_one_literal():
     assert service.LABEL == "dev.sessionkit.tools.sound-engine"
     assert service.LEGACY_LABEL == "com.failmode.sessiontools.sound-engine"
-    src = (REPO / "src/sessiontools/sound/service.py").read_text()
+    src = (REPO / "src/sessiontools/sound/service.py").read_text(encoding="utf-8")
     assert src.count(f'"{service.LEGACY_LABEL}"') == 1
     old_vendor = ".".join(service.LEGACY_LABEL.split(".")[:2])          # only the one constant
     assert src.count(old_vendor) == 1

@@ -35,7 +35,7 @@ def fleet(tmp_path, monkeypatch):
         (tmp_path / f"{pid}.json").write_text(json.dumps({
             "pid": pid, "sessionId": sid, "agent": agent, "name": name, "status": status,
             "updatedAt": (NOW - 600) * 1000, "startedAt": T0 * 1000, "procStart": START,
-            "cwd": CWD, "version": "2.1.283"}))
+            "cwd": CWD, "version": "2.1.283"}), encoding="utf-8")
     car(100, "73f2f616-aaaa", "bob", "busy", "bob-f1")
     car(200, "a907dd33-bbbb", "alice", "shell", "alice-c5")
     car(300, "ff903591-cccc", "carol", "shell", "carol-8e")
@@ -85,7 +85,7 @@ def test_with_context_fills_the_keys_and_the_column(fleet, monkeypatch):
     d = projects / window.encode_dir(CWD)
     d.mkdir(parents=True)
     (d / "73f2f616-aaaa.jsonl").write_text(json.dumps({"message": {
-        "model": "claude-opus-5-5", "usage": {"input_tokens": 250_000}}}) + "\n")
+        "model": "claude-opus-5-5", "usage": {"input_tokens": 250_000}}}) + "\n", encoding="utf-8")
     rows = listing.with_context(listing.rows())
     bob = json.loads(listing.render_json(rows, now=NOW))[0]
     assert (bob["context_used"], bob["context_window"], bob["context_pct"],
@@ -105,7 +105,7 @@ def test_session_list_fills_context_unless_told_not_to(fleet, monkeypatch, capsy
     d = projects / window.encode_dir(CWD)
     d.mkdir(parents=True)
     (d / "73f2f616-aaaa.jsonl").write_text(json.dumps({"message": {
-        "model": "claude-opus-5-5", "usage": {"input_tokens": 250_000}}}) + "\n")
+        "model": "claude-opus-5-5", "usage": {"input_tokens": 250_000}}}) + "\n", encoding="utf-8")
     assert cli.main(["list", "--json", *flags]) == 0
     assert json.loads(capsys.readouterr().out)[0]["context_pct"] == pct
 
@@ -115,7 +115,7 @@ def _transcript(fleet, monkeypatch, sid, cwd, *rows):
     monkeypatch.setenv("CLAUDE_PROJECTS_DIR", str(projects))
     d = projects / window.encode_dir(cwd)
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"{sid}.jsonl").write_text("\n".join(json.dumps({"message": m}) for m in rows) + "\n")
+    (d / f"{sid}.jsonl").write_text("\n".join(json.dumps({"message": m}) for m in rows) + "\n", encoding="utf-8")
 
 
 def _run(argv, capsys):
@@ -224,7 +224,7 @@ def test_a_linux_session_is_listed(monkeypatch, tmp_path, capsys):
     lstart = "Sun Jun  9 17:00:00 2030"
     boot = int(procs.parse_ctime(lstart)) - 883
     stat = tmp_path / "stat"
-    stat.write_text(f"cpu  1 2 3 4\nbtime {boot}\n")
+    stat.write_text(f"cpu  1 2 3 4\nbtime {boot}\n", encoding="utf-8")
     monkeypatch.setattr(procs, "PROC_STAT", str(stat), raising=False)
     monkeypatch.setattr(procs, "clock_ticks", lambda: 100, raising=False)
     cars = tmp_path / "sessions"
@@ -234,7 +234,7 @@ def test_a_linux_session_is_listed(monkeypatch, tmp_path, capsys):
     (cars / "5182.json").write_text(json.dumps({
         "pid": 5182, "sessionId": "0e24c0cd-dddd", "status": "idle", "cwd": CWD,
         "updatedAt": (started + 60) * 1000, "startedAt": (started + 1) * 1000,
-        "procStart": "88300", "version": "2.1.310"}))
+        "procStart": "88300", "version": "2.1.310"}), encoding="utf-8")
     table = {5182: Proc(5182, 5154, started), 5154: Proc(5154, 1, started), 1: Proc(1, 0, started)}
     monkeypatch.setattr(procs, "table", lambda: table)
     monkeypatch.setattr(tmux, "pane_index", dict)
@@ -274,7 +274,7 @@ def test_get_model_reads_the_transcript(fleet, monkeypatch):
     d.mkdir(parents=True)
     (d / "73f2f616-aaaa.jsonl").write_text("\n".join(json.dumps({"message": m}) for m in (
         {"model": "claude-opus-5-5", "usage": {"input_tokens": 9}},
-        {"model": "<synthetic>", "usage": {"input_tokens": 0}})) + "\n")
+        {"model": "<synthetic>", "usage": {"input_tokens": 0}})) + "\n", encoding="utf-8")
     assert get_mod.get(listing.rows(), "model", "bob", False) == "claude-opus-5-5"
 
 
@@ -386,7 +386,7 @@ def _record(fleet, monkeypatch, text, sid="73f2f616-aaaa"):
     monkeypatch.setenv("SESSIONS_DIR", str(fleet / "sessions"))
     launch = fleet / "sessions" / sid / "launch"
     launch.mkdir(parents=True)
-    (launch / "command").write_text(text)
+    (launch / "command").write_text(text, encoding="utf-8")
 
 
 def test_get_launch_command_and_dir_print_the_recorded_keys(fleet, monkeypatch):
@@ -487,7 +487,7 @@ def _timed_transcript(fleet, monkeypatch, sid, *rows):
             obj["timestamp"] = _iso(t)
         lines.append(json.dumps(obj))
     lines.append(json.dumps({"type": "user", "timestamp": _iso(NOW), "message": {"content": "x"}}))
-    (d / f"{sid}.jsonl").write_text("\n".join(lines) + "\n")
+    (d / f"{sid}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def test_list_json_is_additive_every_old_key_present_and_unchanged(fleet, monkeypatch):

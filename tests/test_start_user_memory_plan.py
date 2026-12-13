@@ -54,7 +54,7 @@ def home(tmp_path: Path, memory: str | None = MEMORY, settings: bool = True) -> 
     if memory is not None:
         (root / ".claude" / "CLAUDE.md").write_text(memory, encoding="utf-8")
     if settings:
-        (root / ".claude" / "settings.json").write_text(json.dumps(SENTINEL_SETTINGS))
+        (root / ".claude" / "settings.json").write_text(json.dumps(SENTINEL_SETTINGS), encoding="utf-8")
     return root
 
 
@@ -205,7 +205,7 @@ def test_a_declared_config_dir_moves_the_file(tmp_path):
     vendor's, so it is ours."""
     other = tmp_path / "config"
     other.mkdir()
-    (other / "CLAUDE.md").write_text("DECLARED-DIR-MEMORY\n")
+    (other / "CLAUDE.md").write_text("DECLARED-DIR-MEMORY\n", encoding="utf-8")
     plan = memory_plan(tmp_path, "name: scout\nenvironment:\n  variables:\n"
                                  f"    CLAUDE_CONFIG_DIR: {other}\n",
                        argv_tail=[SOURCES, ""])
@@ -216,7 +216,7 @@ def test_a_declared_config_dir_moves_the_file(tmp_path):
 def test_the_launchers_config_dir_moves_the_file(tmp_path):
     other = tmp_path / "config"
     other.mkdir()
-    (other / "CLAUDE.md").write_text("LAUNCHER-DIR-MEMORY\n")
+    (other / "CLAUDE.md").write_text("LAUNCHER-DIR-MEMORY\n", encoding="utf-8")
     plan = memory_plan(tmp_path, argv_tail=[SOURCES, ""],
                        extra_env={"CLAUDE_CONFIG_DIR": str(other)})
     assert "LAUNCHER-DIR-MEMORY" in prompt_file(plan).text

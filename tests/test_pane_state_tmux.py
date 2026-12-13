@@ -80,10 +80,10 @@ class Server:
         self.socket = f"st134-{secrets.token_hex(3)}"
         self.bin = tmp / "bin"
         self.bin.mkdir()
-        (self.bin / "pager").write_text(f"#!{sys.executable}\n{PAGER}")
+        (self.bin / "pager").write_text(f"#!{sys.executable}\n{PAGER}", encoding="utf-8")
         (self.bin / "pager").chmod(0o755)
         self.fake = tmp / "fake_claude.py"
-        self.fake.write_text(FAKE_CLAUDE)
+        self.fake.write_text(FAKE_CLAUDE, encoding="utf-8")
         self.watchers: list[subprocess.Popen] = []
 
     def tmux(self, *args: str) -> subprocess.CompletedProcess:

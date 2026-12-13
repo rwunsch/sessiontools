@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 
 import sessiontools.account
 from sessiontools import settings
@@ -43,7 +44,7 @@ def registry_text(name: str) -> str:
 def put_registry(folder: Path, name: str) -> Path:
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / reg.REGISTRY_NAME
-    path.write_text(registry_text(name))
+    path.write_text(registry_text(name), encoding="utf-8")
     path.chmod(0o600)
     return path
 
@@ -127,6 +128,7 @@ def test_src_names_the_old_folder_once_the_stranded_constant():
 # --- modes ------------------------------------------------------------------------------
 
 
+@posix_modes
 def test_a_fresh_registry_makes_every_missing_folder_0700_and_the_file_0600(home):
     previous = os.umask(0o022)
     try:
@@ -138,6 +140,7 @@ def test_a_fresh_registry_makes_every_missing_folder_0700_and_the_file_0600(home
     assert mode(reg.default_path(home)) == 0o600
 
 
+@posix_modes
 def test_an_existing_folder_keeps_its_mode(home):
     (home / ".sessionkit").mkdir(mode=0o755)
     os.chmod(home / ".sessionkit", 0o755)
@@ -159,13 +162,13 @@ def test_the_ledger_and_a_backup_make_their_folders_0700_and_files_0600(home):
 
 
 def test_make_private_dirs_refuses_a_file_where_a_folder_belongs(home):
-    (home / ".sessionkit").write_text("not a folder")
+    (home / ".sessionkit").write_text("not a folder", encoding="utf-8")
     with pytest.raises(NotADirectoryError):
         reg.make_private_dirs(new(home))
 
 
 def test_a_registry_whose_folder_cannot_be_made_is_exit_5_not_a_traceback(home):
-    (home / ".sessionkit").write_text("not a folder")
+    (home / ".sessionkit").write_text("not a folder", encoding="utf-8")
     with pytest.raises(reg.RegistryError) as raised:
         reg.save(reg.Registry(), reg.default_path(home))
     assert raised.value.code == 5 and "could not be made" in str(raised.value)

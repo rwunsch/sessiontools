@@ -356,7 +356,7 @@ def _legacy_note(old: dict) -> list[str]:
 def _line(path: Path) -> str | None:
     """The lock file's holder line, or None when there is no file."""
     try:
-        return path.read_text().strip() or None
+        return path.read_text(encoding="utf-8").strip() or None
     except OSError:
         return None
 

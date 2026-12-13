@@ -16,7 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from platform_support import write_text
+from platform_support import posix_modes, write_text
 from conftest import ANCHOR_SUMMER
 from settings_support import host as host_dir
 
@@ -281,7 +281,7 @@ def test_importing_busy_reaches_no_yaml_and_no_jsonschema():
 def test_config_does_not_check_the_schema(tree, wav, monkeypatch):
     """`resolve` would import jsonschema when a schema is installed; the hook
     must not pay that, so `config` merges without it."""
-    w(host_dir(tree, "sounds") / "sounds.schema.json", SCHEMA.read_text())
+    w(host_dir(tree, "sounds") / "sounds.schema.json", SCHEMA.read_text(encoding="utf-8"))
     w(host(tree), on(wav))
 
     def boom(*_a, **_k):
@@ -396,12 +396,13 @@ def test_off_is_stamped_one_second_before_the_resolve_started(tree):
     assert off(tree).stat().st_mtime == pytest.approx(started - 1.0, abs=1e-3)
 
 
+@posix_modes
 def test_off_lives_in_private_dirs(tree):
     busy.resolve_for_batch(SID)
     slot = off(tree).parent
     assert (slot.stat().st_mode & 0o777) == 0o700
     assert (slot.parent.stat().st_mode & 0o777) == 0o700
-    assert (slot / ".gitignore").read_text() == "*\n"
+    assert (slot / ".gitignore").read_text(encoding="utf-8") == "*\n"
 
 
 def test_off_is_re_stamped_on_every_off_resolve(tree):
@@ -463,7 +464,7 @@ def test_a_layer_file_older_than_the_resolve_does_not_read_newer(tree, wav):
 
 def test_the_schema_accepts_the_design_example_and_refuses_bad_keys(wav):
     jsonschema = pytest.importorskip("jsonschema")
-    schema = json.loads(SCHEMA.read_text())
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator.check_schema(schema)
     validator = jsonschema.Draft202012Validator(schema)
     assert list(validator.iter_errors(on(wav))) == []
@@ -479,7 +480,7 @@ def test_the_schema_accepts_the_design_example_and_refuses_bad_keys(wav):
 
 def test_the_schema_names_no_environment_variable(tree):
     """No `x-env` key: the birth must read no variable into `sounds`."""
-    w(host_dir(tree, "sounds") / "sounds.schema.json", SCHEMA.read_text())
+    w(host_dir(tree, "sounds") / "sounds.schema.json", SCHEMA.read_text(encoding="utf-8"))
     assert settings.env_keys("sounds") == []
 
 
@@ -578,6 +579,7 @@ def test_stop_config_with_no_sid_is_silent(tree, wav):
 
 # --- D8: the arm's resolve keeps the stop sound's OFF stamp too ----------------------
 
+@posix_modes
 def test_the_arms_resolve_stamps_stop_off_back_dated_when_the_stop_sound_is_unset(tree):
     started = (ANCHOR_SUMMER + timedelta(days=1)).timestamp() + 0.25
     busy.resolve_for_batch(SID, now=lambda: started)
@@ -615,7 +617,7 @@ def test_stop_is_not_a_slot_end_and_clear_stop():
 
 def test_the_schema_accepts_a_stop_file_and_refuses_bad_ones(wav):
     jsonschema = pytest.importorskip("jsonschema")
-    validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text()))
+    validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
     assert list(validator.iter_errors(stop_on(wav))) == []
     assert list(validator.iter_errors({**on(wav), **stop_on(wav)})) == []
     for bad in ({"stop": {"file": ""}}, {"stop": {"file": 7}}, {"stop": "on"},

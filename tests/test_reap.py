@@ -93,10 +93,10 @@ def task_dir(root: Path, task_id: str = "ST-1", status: str = "completed",
     d = root / "projects" / "p" / "tasks" / f"{task_id}_feat_x"
     d.mkdir(parents=True, exist_ok=True)
     (d / "README.md").write_text(f"---\ntask_id: {task_id}\ntitle: x\nstatus: {status}\n"
-                                 f"{extra}---\n\n# {task_id}\n")
+                                 f"{extra}---\n\n# {task_id}\n", encoding="utf-8")
     if slices is not None:
         (d / "harness").mkdir(exist_ok=True)
-        (d / "harness" / "slices.json").write_text(json.dumps(slices))
+        (d / "harness" / "slices.json").write_text(json.dumps(slices), encoding="utf-8")
     return d
 
 
@@ -255,7 +255,7 @@ def test_hatched_is_off_review_with_every_delivery_landed_is_keep(tmp_path):
 def test_a_task_with_no_status_is_keep(tmp_path):
     d = tmp_path / "T"
     d.mkdir()
-    (d / "README.md").write_text("---\ntask_id: ST-9\n---\nbody\n")
+    (d / "README.md").write_text("---\ntask_id: ST-9\n---\nbody\n", encoding="utf-8")
     f = Fleet()
     f.seat(d)
     assert only(f.plan()).why == "task ST-9 is no status (not done)"
@@ -266,7 +266,7 @@ def test_a_status_yaml_reads_as_a_date_is_keep_named_and_still_renders(tmp_path)
     names it as written, and --json does not crash on it (it did, at 4e1924f)."""
     d = tmp_path / "T"
     d.mkdir()
-    (d / "README.md").write_text("---\ntask_id: ST-9\nstatus: 2030-12-08\n---\nbody\n")
+    (d / "README.md").write_text("---\ntask_id: ST-9\nstatus: 2030-12-08\n---\nbody\n", encoding="utf-8")
     f = Fleet()
     f.seat(d)
     verdicts = f.plan()
@@ -276,7 +276,7 @@ def test_a_status_yaml_reads_as_a_date_is_keep_named_and_still_renders(tmp_path)
 
 
 def test_a_seat_with_no_task_is_keep(tmp_path):
-    (tmp_path / "README.md").write_text("# a project, no front matter\n")
+    (tmp_path / "README.md").write_text("# a project, no front matter\n", encoding="utf-8")
     f = Fleet()
     f.seat(tmp_path, name="sessionmail+super.3987c186")
     f.seat(None)
@@ -287,7 +287,7 @@ def test_a_seat_with_no_task_is_keep(tmp_path):
 def test_a_worker_in_the_worktree_finds_its_task(tmp_path):
     d = task_dir(tmp_path)
     (d / "worktree" / "src").mkdir(parents=True)
-    (d / "worktree" / "README.md").write_text("# the code repo's README\n")
+    (d / "worktree" / "README.md").write_text("# the code repo's README\n", encoding="utf-8")
     f = Fleet()
     f.seat(d / "worktree" / "src")
     v = only(f.plan())
@@ -298,7 +298,7 @@ def test_front_matter_without_task_id_is_walked_past(tmp_path):
     d = task_dir(tmp_path)
     inner = d / "docs"
     inner.mkdir()
-    (inner / "README.md").write_text("---\ntitle: docs\n---\n")
+    (inner / "README.md").write_text("---\ntitle: docs\n---\n", encoding="utf-8")
     assert reap.find_task(str(inner))[0].task_id == "ST-1"
 
 
@@ -311,7 +311,7 @@ def test_an_unparsable_readme_is_keep_and_stops_the_walk(tmp_path, text):
     parent = task_dir(tmp_path, "ST-0", "completed")         # a DONE task above it
     d = parent / "child"
     d.mkdir()
-    (d / "README.md").write_text(text)
+    (d / "README.md").write_text(text, encoding="utf-8")
     f = Fleet()
     f.seat(d)
     v = only(f.plan())
@@ -388,9 +388,9 @@ def store(tmp_path):
     root = tmp_path / "store"
     root.mkdir()
     git(root, "init", "-q")
-    (root / ".gitignore").write_text("**/worktree/\n")
+    (root / ".gitignore").write_text("**/worktree/\n", encoding="utf-8")
     d = task_dir(root, "ST-1", "completed")
-    (d / "notes.md").write_text("notes\n")
+    (d / "notes.md").write_text("notes\n", encoding="utf-8")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "seed")
     return d
@@ -404,8 +404,8 @@ def test_a_clean_tail_closes(store):
 
 
 def test_a_dirty_store_is_keep_naming_the_paths(store):
-    (store / "notes.md").write_text("changed\n")
-    (store / "new.md").write_text("new\n")
+    (store / "notes.md").write_text("changed\n", encoding="utf-8")
+    (store / "new.md").write_text("new\n", encoding="utf-8")
     f = Fleet()
     f.seat(store)
     v = only(f.plan(tail=reap.tail))
@@ -416,7 +416,7 @@ def test_a_dirty_store_is_keep_naming_the_paths(store):
 
 def test_dirt_elsewhere_in_the_store_is_not_this_tasks(store):
     other = task_dir(store.parents[3], "ST-2", "active")
-    (other / "scratch.md").write_text("x\n")
+    (other / "scratch.md").write_text("x\n", encoding="utf-8")
     f = Fleet()
     f.seat(store)
     assert only(f.plan(tail=reap.tail)).verdict == reap.CLOSE
@@ -426,7 +426,7 @@ def test_a_dirty_worktree_is_keep(store):
     wt = store / "worktree"
     wt.mkdir()
     git(wt, "init", "-q")
-    (wt / "a.py").write_text("x = 1\n")
+    (wt / "a.py").write_text("x = 1\n", encoding="utf-8")
     f = Fleet()
     f.seat(store)
     v = only(f.plan(tail=reap.tail))
@@ -443,9 +443,9 @@ def test_config_that_hides_untracked_files_cannot_make_a_tail_clean(store, where
         root = store / "worktree"
         root.mkdir()
         git(root, "init", "-q")
-        (root / "unsaved.py").write_text("x = 1\n")
+        (root / "unsaved.py").write_text("x = 1\n", encoding="utf-8")
     else:
-        (store / "unsaved.md").write_text("draft\n")
+        (store / "unsaved.md").write_text("draft\n", encoding="utf-8")
     git(root, "config", "status.showUntrackedFiles", "no")
     assert git(root, "status", "--porcelain").stdout == ""   # the control: hidden
     f = Fleet()

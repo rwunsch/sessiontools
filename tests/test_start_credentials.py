@@ -77,7 +77,7 @@ def _pane_sees(socket_dir: str, client_env: dict, name: str) -> str:
     assert result.returncode == 0, result.stderr
     for _ in range(100):
         if out.exists() and out.stat().st_size:
-            return out.read_text()
+            return out.read_text(encoding="utf-8")
         time.sleep(0.05)
     pytest.fail("the pane never wrote what it held")
 

@@ -228,10 +228,10 @@ def test_a_session_older_than_the_code_window_may_not_enrol(door, monkeypatch):
 def test_a_session_from_before_via_was_kept_may_not_enrol(door):
     token = code_login(door)
     path = door["store"].directory / auth.SESSIONS_FILE
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     for row in data["sessions"].values():
         del row["via"]
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     assert door["store"].check(token)  # still a live session
     assert not door["store"].may_enrol(token)
 
@@ -381,7 +381,7 @@ def test_one_kept_alive_connection_carries_the_whole_ceremony(kept):
 
 def test_a_refused_passkeys_file_never_takes_the_code_with_it(kept):
     path = kept["store"].directory / auth.PASSKEYS_FILE
-    path.write_text("[not json")
+    path.write_text("[not json", encoding="utf-8")
     r, page, _ = req(kept, "GET", "/login")
     assert r.status == 200 and 'name="code"' in page and "passkey-signin" not in page
     r, _, got = req(kept, "POST", "/login/passkey/begin", body={})
@@ -421,7 +421,7 @@ def test_the_door_and_the_command_never_import_cryptography():
 def test_the_extra_is_cryptography_and_nothing_else():
     import tomllib
     project = tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml")
-                            .read_text())["project"]
+                            .read_text(encoding="utf-8"))["project"]
     assert project["optional-dependencies"] == {"passkey": ["cryptography>=42"]}
 
 
@@ -452,7 +452,7 @@ def test_a_passkeys_file_of_another_shape_is_refused(tmp_path, data):
     store = auth.Store(tmp_path / "web")
     store.ensure()
     path = store.directory / auth.PASSKEYS_FILE
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     path.chmod(0o600)
     with pytest.raises(auth.AuthError, match="not a passkeys file"):
         store.passkeys()
@@ -527,11 +527,11 @@ def test_rs256_takes_no_key_under_2048_bits(door):
 
 def test_a_kept_key_that_no_longer_fits_its_algorithm_signs_in_nothing(kept):
     path = kept["store"].directory / auth.PASSKEYS_FILE
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     weak = ec.generate_private_key(ec.SECP384R1())
     data["passkeys"][0]["spki"] = passkey.b64u(weak.public_key().public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo))
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     kept["device"].key = weak
     offer = begin_login(kept)
     r, _, got = req(kept, "POST", "/login/passkey/finish", body=kept["device"].get(offer))
@@ -549,9 +549,9 @@ def test_a_label_is_kept_printable_and_printed_printable(door, monkeypatch, caps
     assert len(label) == passkey.NAME_LEN
     # one kept before this rule (written by hand) still prints clean
     path = door["store"].directory / auth.PASSKEYS_FILE
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     data["passkeys"][0]["name"] = "old\x1b[2Jlabel"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     assert cli.main(["web", "passkeys"]) == 0
     out = capsys.readouterr().out
     assert "\x1b" not in out and "old[2Jlabel" in out

@@ -163,7 +163,7 @@ def test_a_directory_is_not_a_regular_file(tmp_path):
 
 def test_a_symlink_is_not_a_regular_file(tmp_path):
     real = tmp_path / "real.md"
-    real.write_text("x")
+    real.write_text("x", encoding="utf-8")
     real.chmod(0o600)
     link = tmp_path / "link.md"
     link.symlink_to(real)
@@ -173,14 +173,14 @@ def test_a_symlink_is_not_a_regular_file(tmp_path):
 @pytest.mark.parametrize("mode", [0o640, 0o604, 0o620, 0o602])
 def test_a_file_open_to_group_or_other_is_refused(tmp_path, mode):
     path = tmp_path / "m.md"
-    path.write_text("x")
+    path.write_text("x", encoding="utf-8")
     path.chmod(mode)
     assert "must be 0600" in refusal(path)
 
 
 def test_a_file_that_is_not_ours_is_refused(tmp_path, monkeypatch):
     path = tmp_path / "m.md"
-    path.write_text("x")
+    path.write_text("x", encoding="utf-8")
     path.chmod(0o600)
     monkeypatch.setattr(pane.os, "getuid", lambda: os.stat(path).st_uid + 1)
     assert "not ours" in refusal(path)

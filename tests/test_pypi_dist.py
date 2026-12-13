@@ -27,7 +27,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from git_support import HOOKS_OFF, hermetic_env
+from git_support import BLANK_DIR, HOOKS_OFF, hermetic_env
 
 ROOT = Path(__file__).resolve().parent.parent
 MAKEFILE = ROOT / "Makefile"
@@ -80,7 +80,7 @@ if sys.argv[1] == "rewrite":
 
 def recipe(target: str) -> str:
     """The `target:` rule and its recipe lines, as the Makefile holds them."""
-    lines = MAKEFILE.read_text().splitlines()
+    lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
     (start,) = [i for i, line in enumerate(lines) if line.startswith(f"{target}:")]
     out = [lines[start]]
     for line in lines[start + 1:]:
@@ -97,7 +97,7 @@ def env(log: Path | None = None) -> dict[str, str]:
         e.pop(var, None)
     # No hook runs in the throwaway repos (make's git cannot take HOOKS_OFF).
     e |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath",
-          "GIT_CONFIG_VALUE_0": os.devnull, "UV_OFFLINE": "1", "UV_PYTHON": sys.executable}
+          "GIT_CONFIG_VALUE_0": BLANK_DIR, "UV_OFFLINE": "1", "UV_PYTHON": sys.executable}
     if log is not None:
         e["PYPI_STUB_LOG"] = str(log)
     return e
@@ -111,7 +111,7 @@ def git(cwd: Path, *args: str) -> str:
 
 def build_system() -> str:
     """The real [build-system] table, so an offline build finds its backend cached."""
-    text = (ROOT / "pyproject.toml").read_text()
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     start = text.index("[build-system]")
     end = text.find("\n[", start + 1)
     return text[start:] if end == -1 else text[start:end]
@@ -130,15 +130,15 @@ def repo(tmp_path: Path) -> dict[str, Path]:
     git(work, "init", "-q", "-b", "main")
     (work / "pyproject.toml").write_text(
         f'[project]\nname = "sessiontools"\nversion = "{VERSION}"\n'
-        f'readme = "README.md"\nrequires-python = ">=3.11"\n\n{build_system()}\n')
+        f'readme = "README.md"\nrequires-python = ">=3.11"\n\n{build_system()}\n', encoding="utf-8")
     (work / "README.md").write_text("# sessiontools\n\nSee [the guide][guide].\n\n"
-                                    "[guide]: docs/guide.md\n")
-    (work / "docs" / "guide.md").write_text("# guide\n")
-    (work / "src" / "sessiontools" / "__init__.py").write_text("")
+                                    "[guide]: docs/guide.md\n", encoding="utf-8")
+    (work / "docs" / "guide.md").write_text("# guide\n", encoding="utf-8")
+    (work / "src" / "sessiontools" / "__init__.py").write_text("", encoding="utf-8")
     git(work, "add", "--", ".")
     git(work, "commit", "-q", "-m", "init")
     (kit / "scripts").mkdir(parents=True)
-    (kit / "scripts" / "pypi_readme.py").write_text(STUB)
+    (kit / "scripts" / "pypi_readme.py").write_text(STUB, encoding="utf-8")
     return {"work": work, "public": public, "kit": kit, "log": tmp_path / "calls.jsonl"}
 
 
@@ -153,7 +153,7 @@ def make_pypi_dist(r: dict[str, Path], **overrides: str) -> subprocess.Completed
 
 def calls(r: dict[str, Path]) -> list[list[str]]:
     log = r["log"]
-    return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
 
 
 def refused(out: subprocess.CompletedProcess[str], r: dict[str, Path]) -> None:
@@ -170,7 +170,7 @@ def refused(out: subprocess.CompletedProcess[str], r: dict[str, Path]) -> None:
 def move_the_local_tag(work: Path) -> tuple[str, str]:
     """Re-point TAG at a new commit after it was pushed: (public sha, local sha)."""
     public = git(work, "rev-parse", f"{TAG}^{{commit}}").strip()
-    (work / "docs" / "guide.md").write_text("# guide, after the tag\n")
+    (work / "docs" / "guide.md").write_text("# guide, after the tag\n", encoding="utf-8")
     git(work, "commit", "-q", "-am", "after the tag")
     git(work, "tag", "-f", "-a", TAG, "-m", TAG)
     local = git(work, "rev-parse", f"{TAG}^{{commit}}").strip()
@@ -186,14 +186,14 @@ def test_publish_depends_on_pypi_dist_not_build():
 
 
 def test_pypi_dist_is_phony_and_listed():
-    phony = [line for line in MAKEFILE.read_text().splitlines() if line.startswith(".PHONY:")]
+    phony = [line for line in MAKEFILE.read_text(encoding="utf-8").splitlines() if line.startswith(".PHONY:")]
     assert any("pypi-dist" in line.split() for line in phony), phony
     assert "## " in recipe("pypi-dist").splitlines()[0], "pypi-dist has no help line"
 
 
 def test_the_script_is_the_kits_never_a_copy():
     """PYPI_README runs the kit's one script; sessiontools carries no fork of it."""
-    text = MAKEFILE.read_text()
+    text = MAKEFILE.read_text(encoding="utf-8")
     assert "KIT_DIR ?= ../sessionkit" in text
     assert "PYPI_README ?= python3 $(KIT_DIR)/scripts/pypi_readme.py" in text
     assert not list(ROOT.rglob("pypi_readme.py")), "a copy of the kit's script is in the repo"
@@ -211,7 +211,7 @@ def test_the_recipe_pins_this_repo_and_checks_both_dists():
     assert "--repo sessionkit/sessiontools" in body
     assert 'git archive "$$v"' in body
     assert '"$$dist"-*.whl "$$dist".tar.gz' in body
-    assert "PUBLIC_REMOTE ?= https://github.com/sessionkit/sessiontools.git" in MAKEFILE.read_text()
+    assert "PUBLIC_REMOTE ?= https://github.com/sessionkit/sessiontools.git" in MAKEFILE.read_text(encoding="utf-8")
 
 
 # --- behaviour: the real Makefile against a bare PUBLIC_REMOTE in tmp_path ----
@@ -264,7 +264,7 @@ def test_builds_from_the_tag_rewrites_and_checks_both_dists(repo):
     git(work, "tag", "-a", TAG, "-m", TAG)
     git(work, "push", "-q", str(repo["public"]), TAG)
     # A change after the tag must not reach the dist: it is built from the tag.
-    (work / "README.md").write_text("# not the tag\n\n[x]: docs/nowhere.md\n")
+    (work / "README.md").write_text("# not the tag\n\n[x]: docs/nowhere.md\n", encoding="utf-8")
     out = make_pypi_dist(repo)
     assert out.returncode == 0, out.stdout + out.stderr
 
@@ -287,7 +287,7 @@ def test_builds_from_the_tag_rewrites_and_checks_both_dists(repo):
         assert f"[guide]: {url}" in desc
         assert "not the tag" not in desc
     # The checkout's own README is never touched.
-    assert "not the tag" in (work / "README.md").read_text()
+    assert "not the tag" in (work / "README.md").read_text(encoding="utf-8")
 
 
 def kit_script() -> Path | None:

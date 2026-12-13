@@ -41,11 +41,11 @@ def install_entry_point_package(root: Path, descriptor: dict | None = None,
     pkg.mkdir(parents=True)
     desc = TALK if descriptor is None else descriptor
     (pkg / "__init__.py").write_text(
-        body if body is not None else f"def room():\n    return {desc!r}\n")
+        body if body is not None else f"def room():\n    return {desc!r}\n", encoding="utf-8")
     info = root / "fake_talk_room-0.1.dist-info"
     info.mkdir()
-    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fake-talk-room\nVersion: 0.1\n")
-    (info / "entry_points.txt").write_text("[sessionkit.web]\ntalk = fake_talk_room:room\n")
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fake-talk-room\nVersion: 0.1\n", encoding="utf-8")
+    (info / "entry_points.txt").write_text("[sessionkit.web]\ntalk = fake_talk_room:room\n", encoding="utf-8")
     return root
 
 
@@ -63,7 +63,7 @@ def install_command(bin_dir: Path, name: str = "sessionvoice-web", descriptor: d
         sys.exit(2)
         """)
     path = bin_dir / name
-    path.write_text(f"#!{sys.executable}\n{body}")
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -112,7 +112,7 @@ FAKE_ROOM = textwrap.dedent("""\
 
 def write_fake_room(directory: Path) -> Path:
     path = directory / "fake_room.py"
-    path.write_text(FAKE_ROOM)
+    path.write_text(FAKE_ROOM, encoding="utf-8")
     return path
 
 

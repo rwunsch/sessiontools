@@ -185,7 +185,7 @@ def test_every_road_resolves_from_the_ruled_agents_default(monkeypatch, tmp_path
     monkeypatch.chdir(tmp_path)
     home_agents = tmp_path / ".session" / "agents"
     home_agents.mkdir(parents=True)
-    (home_agents / "alice.md").write_text(f"---\n{SECRETS}---\nYou are.\n")
+    (home_agents / "alice.md").write_text(f"---\n{SECRETS}---\nYou are.\n", encoding="utf-8")
     if unset == "absent":
         monkeypatch.delenv("AGENTS_DIR", raising=False)
     else:

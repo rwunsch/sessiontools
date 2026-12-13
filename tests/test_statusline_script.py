@@ -91,7 +91,7 @@ def fake(root: Path, name: str, body: str) -> Path:
     path = root / f"fake-{name}"
     path.mkdir(exist_ok=True)
     tool = path / name
-    tool.write_text(f"#!/bin/bash\n{body}\n")
+    tool.write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
     tool.chmod(0o755)
     return path
 
@@ -129,7 +129,7 @@ def render(payload: str | bytes, env: dict, *, script: Path = SCRIPT,
 
 
 def fixture(name: str, cwd: Path | None = None) -> str:
-    text = (FIXTURES / name).read_text()
+    text = (FIXTURES / name).read_text(encoding="utf-8")
     if cwd is not None:
         text = text.replace("@CWD@", str(cwd))
     return text
@@ -191,7 +191,7 @@ def test_sample_payload_renders_the_preview_line(base):
     switches off; it has no cwd, so no repo segment."""
     _root, env = base
     env.update(SESSIONTOOLS_STATUSLINE_TAP="off", SESSIONTOOLS_STATUSLINE_LOG="off")
-    got = render(SAMPLE.read_text(), env)
+    got = render(SAMPLE.read_text(encoding="utf-8"), env)
     assert got.returncode == 0 and got.stderr == b""
     assert got.stdout == (FIXTURES / "sample.out").read_bytes()
     assert strip_ansi(got.stdout.decode()) == (
@@ -280,7 +280,7 @@ def test_cwd_missing_or_not_a_directory_has_no_repo_segment(base):
     for cwd in (root / "gone", root / "home"):
         if cwd.name == "home":
             cwd = root / "a-file"
-            cwd.write_text("x")
+            cwd.write_text("x", encoding="utf-8")
         got = render(json.dumps({"cwd": str(cwd)}), env)
         assert got.returncode == 0 and got.stderr == b""
         assert strip_ansi(got.stdout.decode()).startswith("Claude | 0/200K")
@@ -298,7 +298,7 @@ def test_a_worktree_dot_git_file_names_the_worktree(base):
     root, env = base
     wt = root / "my-worktree"
     (wt / "pkg").mkdir(parents=True)
-    (wt / ".git").write_text("gitdir: /elsewhere/.git/worktrees/my-worktree\n")
+    (wt / ".git").write_text("gitdir: /elsewhere/.git/worktrees/my-worktree\n", encoding="utf-8")
     got = render(json.dumps({"cwd": str(wt / "pkg")}), env)
     assert strip_ansi(got.stdout.decode()).startswith("Claude | my-worktree | ")
 
@@ -392,7 +392,7 @@ def test_tap_gets_the_payload(base):
 
     def complete():
         try:
-            return json.loads(seen.read_text()) == json.loads(body)
+            return json.loads(seen.read_text(encoding="utf-8")) == json.loads(body)
         except (OSError, ValueError):
             return False
     assert wait_for(complete)
@@ -446,8 +446,8 @@ def test_log_record_schema_is_unchanged(base):
     root, env = base
     log = log_dir(env) / "statusline-log.jsonl"
     render(fixture("full.json", repo(root)), env)
-    assert wait_for(lambda: log.exists() and log.read_text().endswith("\n"))
-    record = json.loads(log.read_text())
+    assert wait_for(lambda: log.exists() and log.read_text(encoding="utf-8").endswith("\n"))
+    record = json.loads(log.read_text(encoding="utf-8"))
     assert list(record) == ["t", "sid", "model", "cost", "ctx", "pct", "size", "tin", "tout"]
     assert record["sid"] == "11111111-2222-3333-4444-555555555555"
     assert record["model"] == "claude-opus-5-5"
@@ -486,14 +486,14 @@ def test_rotation_moves_a_full_log_and_starts_a_fresh_one(base):
     d = log_dir(env)
     log = d / "statusline-log.jsonl"
     old = '{"old": true}\n' * 20
-    log.write_text(old)
+    log.write_text(old, encoding="utf-8")
     env["SESSIONTOOLS_STATUSLINE_LOG_MAX"] = "100"
     render(fixture("full.json", repo(root)), env)
     rotated = d / "statusline-log.jsonl.1"
     assert wait_for(lambda: rotated.exists() and log.exists()
-                    and log.read_text().endswith("\n"))
-    assert rotated.read_text() == old
-    lines = log.read_text().splitlines()
+                    and log.read_text(encoding="utf-8").endswith("\n"))
+    assert rotated.read_text(encoding="utf-8") == old
+    lines = log.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and json.loads(lines[0])["model"] == "claude-opus-5-5"
 
 
@@ -501,9 +501,9 @@ def test_a_log_under_the_limit_is_appended_not_rotated(base):
     root, env = base
     d = log_dir(env)
     log = d / "statusline-log.jsonl"
-    log.write_text('{"old": true}\n')
+    log.write_text('{"old": true}\n', encoding="utf-8")
     render(fixture("full.json", repo(root)), env)
-    assert wait_for(lambda: len(log.read_text().splitlines()) == 2)
+    assert wait_for(lambda: len(log.read_text(encoding="utf-8").splitlines()) == 2)
     assert not (d / "statusline-log.jsonl.1").exists()
 
 
@@ -547,7 +547,7 @@ def test_slow_log_jq_still_writes_its_record(base):
     log = log_dir(env) / "statusline-log.jsonl"
     env["PATH"] = f"{slow_log_jq(root)}{os.pathsep}{env['PATH']}"
     render(fixture("full.json", repo(root)), env)
-    assert wait_for(lambda: log.exists() and log.read_text().endswith("\n"), timeout=8)
+    assert wait_for(lambda: log.exists() and log.read_text(encoding="utf-8").endswith("\n"), timeout=8)
 
 
 # --- no network ----------------------------------------------------------
@@ -565,7 +565,7 @@ def test_allowlist_is_all_the_script_needs(base):
 
 
 def test_the_script_text_names_no_network_tool():
-    text = SCRIPT.read_text()
+    text = SCRIPT.read_text(encoding="utf-8")
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     for word in ("curl", "wget", "nc ", "ncat", "ssh", "scp", "/dev/tcp", "/dev/udp",
                  "http", "telnet", "socat"):
@@ -630,13 +630,13 @@ def test_render_is_fast(base):
 
 def test_script_is_executable_and_bash_3_clean():
     assert os.access(SCRIPT, os.X_OK)
-    assert SCRIPT.read_text().startswith("#!/bin/bash\n")
+    assert SCRIPT.read_text(encoding="utf-8").startswith("#!/bin/bash\n")
     got = subprocess.run([BASH, "-n", str(SCRIPT)], capture_output=True, check=False)
     assert got.returncode == 0, got.stderr
 
 
 def test_sample_is_a_json_object_with_no_cwd():
-    data = json.loads(SAMPLE.read_text())
+    data = json.loads(SAMPLE.read_text(encoding="utf-8"))
     assert isinstance(data, dict)
     assert "cwd" not in data and "workspace" not in data
 

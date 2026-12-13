@@ -22,7 +22,7 @@ FAKE = (
 @pytest.fixture
 def listfile(tmp_path, monkeypatch):
     p = tmp_path / "SCRUB-RULES"
-    p.write_text(FAKE + "\n")
+    p.write_text(FAKE + "\n", encoding="utf-8")
     monkeypatch.setenv(_scanlist.ENV, str(p))
     _scanlist._cached.cache_clear()
     yield p
@@ -107,7 +107,7 @@ def test_split_is_rename_invariant(tmp_path, listfile, monkeypatch, prefix):
         return [r.lineno for r in kept], {line_of[n]: why for n, why in left_out.items()}
     before = by_line()
     p = tmp_path / "SCRUB-RULES.renamed"
-    p.write_text(renamed(FAKE, prefix) + "\n")
+    p.write_text(renamed(FAKE, prefix) + "\n", encoding="utf-8")
     names = [r.name for r in _scanlist.load(p)]
     assert names != [r.name for r in _scanlist.load(listfile)] and len(set(names)) == len(names)
     assert [r.pattern.pattern for r in _scanlist.load(p)] == [r.pattern.pattern for r in _scanlist.load(listfile)]
@@ -144,7 +144,7 @@ def test_set_but_missing_fails(tmp_path, monkeypatch):
 ])
 def test_a_bad_row_is_refused_by_line_never_by_its_text(tmp_path, line, why):
     p = tmp_path / "list"
-    p.write_text(f"# ok\n{line}\n")
+    p.write_text(f"# ok\n{line}\n", encoding="utf-8")
     with pytest.raises(_scanlist.ListError) as e:
         _scanlist.load(p)
     assert why in str(e.value) and f"{p}:2" in str(e.value)
@@ -153,7 +153,7 @@ def test_a_bad_row_is_refused_by_line_never_by_its_text(tmp_path, line, why):
 
 def test_an_empty_list_is_refused(tmp_path):
     p = tmp_path / "list"
-    p.write_text("# only comments\n\n")
+    p.write_text("# only comments\n\n", encoding="utf-8")
     with pytest.raises(_scanlist.ListError, match="no rows"):
         _scanlist.load(p)
 
@@ -214,11 +214,11 @@ def test_c():
 def test_the_terminal_summary_counts_the_skips(tmp_path, listfile, listed):
     """Without the list, a bare run (no -rs) says how many guards skipped and names the
     variable; with it, the guards run and the section is absent."""
-    (tmp_path / "test_guards.py").write_text(SUMMARY_SUITE)
+    (tmp_path / "test_guards.py").write_text(SUMMARY_SUITE, encoding="utf-8")
     conftest = tmp_path / "conftest.py"
     conftest.write_text("import _scanlist\n\n"
                         "def pytest_terminal_summary(terminalreporter):\n"
-                        "    _scanlist.summary(terminalreporter)\n")
+                        "    _scanlist.summary(terminalreporter)\n", encoding="utf-8")
     env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(Path(_scanlist.__file__).parent)}
     if listed:
         env[_scanlist.ENV] = str(listfile)

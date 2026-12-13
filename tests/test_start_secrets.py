@@ -59,19 +59,19 @@ def fake_pass(tmp_path, monkeypatch):
     """Stubs on PATH; returns (set_modes, calls)."""
     bin_dir, log, modes = tmp_path / "stub-bin", tmp_path / "calls", tmp_path / "modes"
     bin_dir.mkdir()
-    log.write_text("")
+    log.write_text("", encoding="utf-8")
     for name, body in (("pass", PASS_STUB), ("gpgconf", GPGCONF_STUB)):
         path = bin_dir / name
         path.write_text(body % {"log": log, "modes": modes, "value": VALUE.replace('"', '\\"')
-                                .replace("$", "\\$")})
+                                .replace("$", "\\$")}, encoding="utf-8")
         path.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
 
     def set_modes(*sequence):
-        modes.write_text("\n".join(sequence) + "\n")
+        modes.write_text("\n".join(sequence) + "\n", encoding="utf-8")
 
     set_modes("ok")
-    return set_modes, lambda: log.read_text().splitlines()
+    return set_modes, lambda: log.read_text(encoding="utf-8").splitlines()
 
 
 # ---------- the pass backend --------------------------------------------------------------
@@ -204,7 +204,7 @@ def test_execute_hands_the_value_in_a_0600_file_never_argv_or_script(tmp_path, f
 
     def fake_exec(file, argv, env):
         seen["mode"] = stat.S_IMODE(os.stat(plan.secret_file).st_mode)
-        with open(plan.secret_file) as handle:
+        with open(plan.secret_file, encoding="utf-8") as handle:
             seen["text"] = handle.read()
         seen["argv"] = argv
         raise SystemExit(0)
@@ -303,7 +303,7 @@ def test_the_vendor_gets_the_value_and_the_file_is_gone_before_it_runs(tmp_path,
         path.mkdir()
     root = make_agents_root(tmp_path, front_matter=SECRETS)
     (bin_dir / "claude").write_text(VENDOR_SEES % {
-        "dir": record, "tmp": tmpdir, "sessions": os.path.join(root, "sessions")})
+        "dir": record, "tmp": tmpdir, "sessions": os.path.join(root, "sessions")}, encoding="utf-8")
     (bin_dir / "claude").chmod(0o755)
     (tmp_path / "work").mkdir()
     env = clean_env(AGENTS_DIR=root, TMPDIR=str(tmpdir),
@@ -311,10 +311,10 @@ def test_the_vendor_gets_the_value_and_the_file_is_gone_before_it_runs(tmp_path,
     result = subprocess.run(at_a_terminal("scout", *tail), capture_output=True, text=True,
                             timeout=TIMEOUT_S, cwd=str(tmp_path / "work"), env=env, check=False)
     assert result.returncode == 0, result.stderr
-    assert (record / "token").read_text() == VALUE
-    assert VALUE not in (record / "argv").read_text()
+    assert (record / "token").read_text(encoding="utf-8") == VALUE
+    assert VALUE not in (record / "argv").read_text(encoding="utf-8")
     assert VALUE not in result.stdout + result.stderr
-    assert (record / "left").read_text() == "", "the secret file outlived the prelude"
+    assert (record / "left").read_text(encoding="utf-8") == "", "the secret file outlived the prelude"
     assert glob.glob(str(tmpdir / "session-start-secrets-*")) == []
 
 
@@ -418,7 +418,7 @@ def test_a_pass_that_will_not_run_is_a_reported_failure_not_a_crash(tmp_path, mo
     the resolve, and `write_files` died on `None.path`."""
     bin_dir = tmp_path / "broken-bin"
     bin_dir.mkdir()
-    (bin_dir / "pass").write_text("#!/bin/sh\nexit 0\n")
+    (bin_dir / "pass").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     (bin_dir / "pass").chmod(0o644)                     # found, but will not run
     plan = plan_for(tmp_path, SECRETS)
     # The ONLY pass on PATH: a lookup skips a file it cannot execute and

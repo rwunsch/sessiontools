@@ -33,14 +33,14 @@ needs_claude_md = pytest.mark.skipif(
 
 
 def test_the_session_command_is_declared_and_is_the_only_one():
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["scripts"] == {"session": "sessiontools.cli:main"}
     assert "gui-scripts" not in project
 
 
 def runtime_dependencies() -> list[str]:
     """The names in pyproject.toml's `[project] dependencies`, lowercased."""
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     return [re.split(r"[<>=!~ \[;]", spec, maxsplit=1)[0].lower()
             for spec in project.get("dependencies", [])]
 
@@ -99,7 +99,7 @@ def test_every_dependency_count_in_the_docs_matches_pyproject():
     want = NUMBER_WORDS[len(runtime_dependencies())]
     wrong = []
     for path in current_docs():
-        for n, line in enumerate(path.read_text().splitlines(), 1):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             for m in COUNT_CLAIM.finditer(line):
                 if m.group(1).lower() not in want:
                     wrong.append(f"{path.relative_to(ROOT)}:{n}: {line.strip()}")
@@ -110,7 +110,7 @@ def test_agents_md_names_every_runtime_dependency():
     """AGENTS.md's rule 3 is the one an agent reads first: it names each
     dependency pyproject.toml declares. (It was CLAUDE.md's until ST-138
     do-003 moved the content to AGENTS.md.)"""
-    text = (ROOT / "AGENTS.md").read_text().lower()
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8").lower()
     assert [name for name in runtime_dependencies() if name not in text] == []
 
 
@@ -124,7 +124,7 @@ def test_claude_md_is_the_agents_md_import():
     import is what reaches an agent working in a nested checkout."""
     claude, agents = ROOT / "CLAUDE.md", ROOT / "AGENTS.md"
     assert not claude.is_symlink() and not agents.is_symlink()
-    assert claude.read_text().splitlines()[0] == "@AGENTS.md"
+    assert claude.read_text(encoding="utf-8").splitlines()[0] == "@AGENTS.md"
 
 
 def python_sources() -> list[Path]:
@@ -149,7 +149,7 @@ def test_only_the_agentfile_module_imports_yaml():
     scan covers every Python file under src/, not just *.py, so a script
     without a suffix counts too."""
     offenders = [str(path.relative_to(ROOT)) for path in python_sources()
-                 if re.search(r"^\s*(import yaml|from yaml)", path.read_text(), re.MULTILINE)]
+                 if re.search(r"^\s*(import yaml|from yaml)", path.read_text(encoding="utf-8"), re.MULTILINE)]
     assert offenders == ["src/sessiontools/start/agentfile.py"]
 
 
@@ -158,7 +158,7 @@ def test_only_the_settings_module_imports_jsonschema():
     `check_schema`. AGENTS.md rule 3 says this file pins it (ST-138 G2
     review: the yaml half had a pin, the jsonschema half did not)."""
     offenders = [str(path.relative_to(ROOT)) for path in python_sources()
-                 if re.search(r"^\s*(import jsonschema|from jsonschema)", path.read_text(),
+                 if re.search(r"^\s*(import jsonschema|from jsonschema)", path.read_text(encoding="utf-8"),
                               re.MULTILINE)]
     assert offenders == ["src/sessiontools/settings.py"]
 
@@ -335,11 +335,11 @@ def test_account_end_to_end_through_session_add_list_status_remove(capsys, no_ke
     import secrets as pysecrets
     token = "sk-ant-oat01-TEST-" + pysecrets.token_urlsafe(32)
     source = no_keychain / "token-a"
-    source.write_text(token + "\n")
+    source.write_text(token + "\n", encoding="utf-8")
     source.chmod(0o600)
     config_dir = no_keychain / ".sessionkit/tools/accounts"
     config_dir.mkdir(parents=True)
-    (config_dir / "account-config.json").write_text(json.dumps({"host_read": False}))
+    (config_dir / "account-config.json").write_text(json.dumps({"host_read": False}), encoding="utf-8")
 
     assert cli.main(["account", "add", "a", "--email", "ai@example.com",
                      "--source", f"file:{source}"]) == 0
@@ -356,7 +356,7 @@ def test_account_end_to_end_through_session_add_list_status_remove(capsys, no_ke
     assert token not in out and token not in err
     for path in config_dir.rglob("*"):
         if path.is_file():
-            assert token not in path.read_text(), path
+            assert token not in path.read_text(encoding="utf-8"), path
 
 
 def test_account_calls_a_failed_import_a_broken_install(capsys, monkeypatch):
@@ -380,7 +380,7 @@ def test_current_docs_leaves_out_an_absent_claude_md(tmp_path, monkeypatch):
     """A release archive has no CLAUDE.md; the docs scan reads what is there
     and does not trip on what the archive left out."""
     for name in ("AGENTS.md", "README.md", "pyproject.toml"):
-        (tmp_path / name).write_text(f"{name}\n")
+        (tmp_path / name).write_text(f"{name}\n", encoding="utf-8")
     (tmp_path / "docs").mkdir()
     (tmp_path / "src").mkdir()
     monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)

@@ -89,7 +89,7 @@ def test_golden_with_a_kit_status_line_beside_model_and_effort(tree):
     drop_in(tree)
     rendered = cs.render(settings.resolve(TOOL, None))
     assert rendered.notes == []
-    assert door_text(rendered) == (FIXTURES / "claude-settings-statusline.golden").read_text()
+    assert door_text(rendered) == (FIXTURES / "claude-settings-statusline.golden").read_text(encoding="utf-8")
 
 
 def test_golden_with_a_kit_status_line_alone(tree):
@@ -97,7 +97,7 @@ def test_golden_with_a_kit_status_line_alone(tree):
     rendered = cs.render(settings.resolve(TOOL, None))
     assert rendered.notes == []
     assert door_text(rendered) == (
-        FIXTURES / "claude-settings-statusline-only.golden").read_text()
+        FIXTURES / "claude-settings-statusline-only.golden").read_text(encoding="utf-8")
 
 
 def test_the_provenance_names_the_layer_and_the_drop_in(tree):
@@ -334,7 +334,7 @@ def test_a_live_plan_writes_the_golden(tmp_path, scratch, capsys):
     p = plan(tmp_path, scratch, dry_run=False)
     # the rendered cascade (claude-settings-statusline.golden) plus the
     # launcher's tui default: no file here names Claude's renderer
-    assert door_item(p).text == (FIXTURES / "claude-settings-door.golden").read_text()
+    assert door_item(p).text == (FIXTURES / "claude-settings-door.golden").read_text(encoding="utf-8")
     (source,) = [s for t, s in p.provenance if t == "--settings"]
     assert source.endswith(
         f"statusLine from host ~/{KIT_REL}/{DROP_IN}, "
@@ -408,6 +408,6 @@ def test_a_live_launch_hands_claude_the_status_line_and_never_makes_dot_claude(t
     result, record, _work = launch_e2e(tmp_path, "scout", extra_env={"HOME": str(home)})
     assert result.returncode == 0, result.stderr
     path = Path(settings_door(recorded_argv(record)))
-    assert json.loads(path.read_text()) == {"statusLine": ENTRY, **TUI}
+    assert json.loads(path.read_text(encoding="utf-8")) == {"statusLine": ENTRY, **TUI}
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert not (home / ".claude").exists()

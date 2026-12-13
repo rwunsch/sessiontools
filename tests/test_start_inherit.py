@@ -126,7 +126,7 @@ def test_the_file_text_carries_a_set_name_and_skips_an_absent_one():
 
 def test_an_env_file_trap_is_warned_about_when_only_inherit_rides_the_file(tmp_path, capsys):
     trapped = tmp_path / "t.env"
-    trapped.write_text("trap 'echo bye' EXIT\n")
+    trapped.write_text("trap 'echo bye' EXIT\n", encoding="utf-8")
     warn_env_file_traps(Environment({}, [str(trapped)], {}, (NAME,)), str(tmp_path))
     assert "contains a `trap`" in capsys.readouterr().err
 
@@ -204,7 +204,7 @@ def test_execute_carries_the_value_in_the_0600_file_never_the_exec_env(tmp_path,
 
     def fake_exec(file, argv, env):
         seen["mode"] = stat.S_IMODE(os.stat(plan.secret_file).st_mode)
-        with open(plan.secret_file) as handle:
+        with open(plan.secret_file, encoding="utf-8") as handle:
             seen["text"] = handle.read()
         seen["argv"], seen["env"] = argv, dict(env)
         raise SystemExit(0)
@@ -228,7 +228,7 @@ def test_execute_with_the_name_unset_launches_and_says_so(tmp_path, monkeypatch,
     seen = {}
 
     def fake_exec(file, argv, env):
-        with open(plan.secret_file) as handle:
+        with open(plan.secret_file, encoding="utf-8") as handle:
             seen["text"] = handle.read()
         raise SystemExit(0)
     monkeypatch.setattr(os, "execvpe", fake_exec)
@@ -256,7 +256,7 @@ def launch_holding_a_token(tmp_path, front_matter):
     record, bin_dir = tmp_path / "record", tmp_path / "vbin"
     record.mkdir()
     bin_dir.mkdir()
-    (bin_dir / "claude").write_text(VENDOR_SEES % {"dir": record})
+    (bin_dir / "claude").write_text(VENDOR_SEES % {"dir": record}, encoding="utf-8")
     (bin_dir / "claude").chmod(0o755)
     root = make_agents_root(tmp_path, front_matter=front_matter)
     (tmp_path / "work").mkdir()
@@ -274,19 +274,19 @@ def launch_holding_a_token(tmp_path, front_matter):
 
 def test_without_inherit_the_vendor_holds_no_credential_of_its_launcher(tmp_path):
     _result, record, _root = launch_holding_a_token(tmp_path, "claude:\n  effort: high\n")
-    assert (record / "token").read_text() == "UNSET"
-    assert (record / "api-key").read_text() == "UNSET"
+    assert (record / "token").read_text(encoding="utf-8") == "UNSET"
+    assert (record / "api-key").read_text(encoding="utf-8") == "UNSET"
 
 
 def test_with_inherit_the_vendor_holds_that_one_name_and_nothing_else(tmp_path):
     result, record, root = launch_holding_a_token(tmp_path, INHERIT)
-    assert (record / "token").read_text() == TOKEN
-    assert (record / "api-key").read_text() == "UNSET"      # not declared: not carried
-    assert TOKEN not in (record / "argv").read_text()
+    assert (record / "token").read_text(encoding="utf-8") == TOKEN
+    assert (record / "api-key").read_text(encoding="utf-8") == "UNSET"      # not declared: not carried
+    assert TOKEN not in (record / "argv").read_text(encoding="utf-8")
     assert TOKEN not in result.stdout + result.stderr
     assert f"inherit: {NAME} carried" in result.stdout
     [env_file] = glob.glob(os.path.join(root, "sessions", "*", "launch", "env"))
-    with open(env_file) as handle:
+    with open(env_file, encoding="utf-8") as handle:
         recorded = handle.read()
     assert TOKEN not in recorded
     assert f"{NAME}={'*' * len(TOKEN)}" in recorded.splitlines()

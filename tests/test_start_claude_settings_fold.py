@@ -394,10 +394,10 @@ def test_a_live_launch_writes_the_folded_file(tmp_path):
     assert argv.count("--settings") == 1 and str(crew) not in argv
     path = Path(argv[argv.index("--settings") + 1])
     assert path.parent.name == "launch"
-    assert json.loads(path.read_text()) == {"claudeMdExcludes": ["fake/x"],
+    assert json.loads(path.read_text(encoding="utf-8")) == {"claudeMdExcludes": ["fake/x"],
                                             "effortLevel": "fake-e", "model": "fake-crew",
                                             **TUI}
-    assert json.loads(crew.read_text()) == {"model": "fake-crew",
+    assert json.loads(crew.read_text(encoding="utf-8")) == {"model": "fake-crew",
                                             "claudeMdExcludes": ["fake/x"]}   # untouched
 
 

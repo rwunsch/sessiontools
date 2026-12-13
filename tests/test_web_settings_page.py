@@ -399,7 +399,7 @@ def test_u11_the_module_imports_nothing_outside_the_stdlib_and_this_package():
     import ast
     import sys
 
-    tree = ast.parse(pathlib.Path(page.__file__).read_text())
+    tree = ast.parse(pathlib.Path(page.__file__).read_text(encoding="utf-8"))
     roots = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

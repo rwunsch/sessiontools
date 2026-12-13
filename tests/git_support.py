@@ -28,15 +28,38 @@ env on purpose and must keep it.
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
+import tempfile
 from collections.abc import Mapping
 
-HOOKS_OFF = ("-c", f"core.hooksPath={os.devnull}")
+
+def _blanks() -> tuple[str, str]:
+    """(an empty FILE, an empty FOLDER) to name where POSIX names /dev/null. On
+    POSIX that is /dev/null itself, twice. Windows' `nul` is a device, not a
+    folder: git cannot take it as `core.hooksPath` or as the folder
+    `$XDG_CONFIG_HOME/git` lies in, so there the two are real, empty and
+    made once per run."""
+    if os.name != "nt":
+        return os.devnull, os.devnull
+    root = tempfile.mkdtemp(prefix="st-git-blank-")
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
+    blank_file = os.path.join(root, "empty")
+    open(blank_file, "w", encoding="utf-8").close()
+    blank_dir = os.path.join(root, "dir")
+    os.mkdir(blank_dir)
+    return blank_file, blank_dir
+
+
+BLANK_FILE, BLANK_DIR = _blanks()
+
+HOOKS_OFF = ("-c", f"core.hooksPath={BLANK_DIR}")
 
 HERMETIC = {
-    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_GLOBAL": BLANK_FILE,
     "GIT_CONFIG_NOSYSTEM": "1",
-    "XDG_CONFIG_HOME": os.devnull,
+    "XDG_CONFIG_HOME": BLANK_DIR,
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@t",
     "GIT_COMMITTER_NAME": "t",

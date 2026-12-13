@@ -68,7 +68,7 @@ def state_entries() -> list[str]:
 
 def log_lines() -> list[dict]:
     p = dm.state_dir() / "log.jsonl"
-    return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
 
 
 # --- unset is a no-op ---------------------------------------------------------
@@ -140,7 +140,7 @@ def test_a_scalar_model_is_replaced_whole(home, claude, value):
     pin(home, "haiku")
     p = put(claude, f'{{"a": 1, "model": {value}}}')
     assert dm.enforce().state == "replaced"
-    assert p.read_text() == '{"a": 1, "model": "haiku"}'
+    assert p.read_text(encoding="utf-8") == '{"a": 1, "model": "haiku"}'
 
 
 def test_in_sync_writes_nothing(home, claude):
@@ -173,7 +173,7 @@ def test_a_missing_model_is_inserted_first_in_the_files_own_style(home, claude):
     p = put(claude, old)
     out = dm.enforce()
     assert (out.state, out.before) == ("inserted", None)
-    assert p.read_text() == '{\n    "model": "opus",\n    "env": {"A": "1"},\n    "theme": "dark"\n}\n'
+    assert p.read_text(encoding="utf-8") == '{\n    "model": "opus",\n    "env": {"A": "1"},\n    "theme": "dark"\n}\n'
     assert log_lines()[0]["pathway"] == "inserted"
     assert "absent" in out.message
 
@@ -182,7 +182,7 @@ def test_a_compact_one_line_object_gets_a_compact_insert(home, claude):
     pin(home, "opus")
     p = put(claude, '{"a":1}')
     dm.enforce()
-    assert p.read_text() == '{"model":"opus","a":1}'
+    assert p.read_text(encoding="utf-8") == '{"model":"opus","a":1}'
 
 
 def test_crlf_is_preserved(home, claude):
@@ -202,7 +202,7 @@ def test_an_empty_object_gets_the_documented_text(home, claude, old, new):
     pin(home, "opus")
     p = put(claude, old)
     assert dm.enforce().state == "inserted"
-    assert p.read_text(newline="") == new
+    assert p.read_text(newline="", encoding="utf-8") == new
 
 
 def test_an_absent_file_in_an_existing_dir_is_created(home, claude):
@@ -210,7 +210,7 @@ def test_an_absent_file_in_an_existing_dir_is_created(home, claude):
     out = dm.enforce()
     p = claude / "settings.json"
     assert (out.code, out.state, out.backup) == (0, "created", None)
-    assert p.read_text() == '{\n  "model": "sonnet"\n}\n'
+    assert p.read_text(encoding="utf-8") == '{\n  "model": "sonnet"\n}\n'
     assert (p.stat().st_mode & 0o777) == 0o600
     assert dm.backups() == []
     assert log_lines()[0]["pathway"] == "created"
@@ -226,7 +226,7 @@ def test_a_fable_pin_is_refused(home, claude, value, monkeypatch):
     out = dm.enforce()
     assert (out.code, out.state) == (3, "refused")
     assert "Fable" in out.message
-    assert p.read_text() == '{"model": "sonnet"}'
+    assert p.read_text(encoding="utf-8") == '{"model": "sonnet"}'
     assert not dm.state_dir().exists()
 
 
@@ -237,7 +237,7 @@ def test_a_pin_off_the_list_is_refused(home, claude, value):
     out = dm.enforce()
     assert (out.code, out.state) == (3, "refused")
     assert "default-model list" in out.message
-    assert p.read_text() == '{"model": "sonnet"}'
+    assert p.read_text(encoding="utf-8") == '{"model": "sonnet"}'
 
 
 @pytest.mark.parametrize("text,why", [
@@ -265,7 +265,7 @@ def test_a_nested_model_alone_is_not_the_top_level_one(home, claude):
     pin(home, "opus")
     p = put(claude, '{"env": {"model": "x"}}')
     dm.enforce()
-    assert json.loads(p.read_text()) == {"model": "opus", "env": {"model": "x"}}
+    assert json.loads(p.read_text(encoding="utf-8")) == {"model": "opus", "env": {"model": "x"}}
 
 
 def test_an_absent_config_dir_is_refused_and_not_created(home):
@@ -282,7 +282,7 @@ def test_claude_config_dir_moves_the_target(home, tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(other))
     pin(home, "opus")
     assert dm.enforce().state == "created"
-    assert json.loads((other / "settings.json").read_text()) == {"model": "opus"}
+    assert json.loads((other / "settings.json").read_text(encoding="utf-8")) == {"model": "opus"}
 
 
 def test_unreadable_is_exit_5(home, claude):
@@ -302,10 +302,10 @@ def test_a_file_changed_once_under_us_is_retried_and_put_back(home, claude):
     def writer(target):
         calls.append(target)
         if len(calls) == 1:
-            target.write_text('{"model": "haiku", "b": 2}')
+            target.write_text('{"model": "haiku", "b": 2}', encoding="utf-8")
     out = dm.enforce(between=writer, sleep=slept.append)
     assert (out.code, out.state, out.before) == (0, "replaced", "haiku")
-    assert json.loads(p.read_text()) == {"model": "opus", "b": 2}
+    assert json.loads(p.read_text(encoding="utf-8")) == {"model": "opus", "b": 2}
     assert len(calls) == 2 and slept == [dm.BACKOFF[0]]
 
 
@@ -316,13 +316,13 @@ def test_a_file_that_keeps_changing_is_refused_after_the_passes(home, claude):
 
     def writer(target):
         n.append(1)
-        target.write_text('{"model": "haiku"' + " " * len(n) + "}")
+        target.write_text('{"model": "haiku"' + " " * len(n) + "}", encoding="utf-8")
     slept = []
     out = dm.enforce(between=writer, sleep=slept.append)
     assert (out.code, out.state) == (3, "refused")
     assert "changed while we read it" in out.message
     assert len(n) == dm.PASSES and len(slept) == dm.PASSES - 1
-    assert json.loads(p.read_text()) == {"model": "haiku"}     # theirs, not ours
+    assert json.loads(p.read_text(encoding="utf-8")) == {"model": "haiku"}     # theirs, not ours
     assert log_lines() == []
 
 
@@ -331,14 +331,14 @@ def test_a_file_that_keeps_changing_is_refused_after_the_passes(home, claude):
 def test_a_symlinked_settings_json_is_written_at_its_target(home, claude, tmp_path):
     real = tmp_path / "dotfiles" / "settings.json"
     real.parent.mkdir()
-    real.write_text('{"model": "sonnet"}\n')
+    real.write_text('{"model": "sonnet"}\n', encoding="utf-8")
     link = claude / "settings.json"
     link.symlink_to(real)
     pin(home, "opus")
     assert dm.enforce().state == "replaced"
     assert link.is_symlink() and os.readlink(link) == str(real)
-    assert real.read_text() == '{"model": "opus"}\n'
-    assert dm.backups()[0].read_text() == '{"model": "sonnet"}\n'
+    assert real.read_text(encoding="utf-8") == '{"model": "opus"}\n'
+    assert dm.backups()[0].read_text(encoding="utf-8") == '{"model": "sonnet"}\n'
 
 
 def test_the_mode_is_kept(home, claude):
@@ -354,13 +354,13 @@ def test_the_backup_ring_keeps_the_newest_ten(home, claude):
     p = claude / "settings.json"
     stray = dm.state_dir() / "backups" / "notes.txt"
     for i in range(12):
-        p.write_text(f'{{"model": "sonnet", "i": {i}}}')
+        p.write_text(f'{{"model": "sonnet", "i": {i}}}', encoding="utf-8")
         assert dm.enforce(clock=lambda: 2_000_000_000.0).state == "replaced"
         if i == 0:
-            stray.write_text("not ours")
+            stray.write_text("not ours", encoding="utf-8")
     kept = dm.backups()
     assert len(kept) == dm.BACKUPS_KEPT
-    assert [json.loads(b.read_text())["i"] for b in kept] == list(range(2, 12))
+    assert [json.loads(b.read_text(encoding="utf-8"))["i"] for b in kept] == list(range(2, 12))
     assert kept[-1].name.endswith("-12")
     assert stray.exists()
     assert all((b.stat().st_mode & 0o777) == 0o600 for b in kept)
@@ -371,10 +371,10 @@ def test_a_backup_that_cannot_land_writes_nothing(home, claude):
     pin(home, "opus")
     p = put(claude, '{"model": "sonnet"}')
     dm.state_dir().mkdir(parents=True)
-    (dm.state_dir() / "backups").write_text("a file, not a dir")
+    (dm.state_dir() / "backups").write_text("a file, not a dir", encoding="utf-8")
     out = dm.enforce()
     assert (out.code, out.state) == (4, "failed")
-    assert p.read_text() == '{"model": "sonnet"}'
+    assert p.read_text(encoding="utf-8") == '{"model": "sonnet"}'
 
 
 # --- the list and Fable ------------------------------------------------------

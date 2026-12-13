@@ -315,7 +315,7 @@ def test_the_reading_is_the_same_with_and_without_a_turn_mark(tmp_path, monkeypa
     monkeypatch.setenv("SESSIONS_DIR", str(root))
     (cars / f"{CLAUDE}.json").write_text(json.dumps({
         "pid": CLAUDE, "sessionId": SID, "status": "busy", "updatedAt": (NOW - 600) * 1000,
-        "procStart": START}))
+        "procStart": START}), encoding="utf-8")
     tree = Tree().monitor()
     sh = tree.add(tool_shell("sleep 30"))
     tree.add("sleep 30", parent=sh)
@@ -324,7 +324,7 @@ def test_the_reading_is_the_same_with_and_without_a_turn_mark(tmp_path, monkeypa
     assert before.state == cc.BUSY
     mark = turn.mark_path(SID)
     mark.write_text(json.dumps({"v": 1, "at": NOW - 30, "harness": "claude-code",
-                                "event": "Stop", "background": 1}) + "\n")
+                                "event": "Stop", "background": 1}) + "\n", encoding="utf-8")
     [after] = cc.sessions(procs=tree.table)
     assert after.state == cc.IDLE_WITH_CHILDREN     # the mark counted for `state`
 

@@ -453,7 +453,7 @@ def test_gate_long_shows_the_partial_read_with_its_figures(fx, counter):
     first, _ = long_rows(ledger.items(fx / "partial-read.jsonl", counter))
     shown = next(r for r in records(fx / "partial-read.jsonl")
                  if "toolUseResult" in r)["message"]["content"][0]["content"]
-    whole = (fx / "partial-40.txt").read_text()
+    whole = (fx / "partial-40.txt").read_text(encoding="utf-8")
     prefixed, file_tokens = counter.count([shown, whole])
     assert first["read lines"] == "11-20"                       # the limit (10), from the offset
     assert first["file lines"] == "40"
@@ -538,9 +538,9 @@ def test_gate_short_report_of_200_items_is_under_2000_tokens(fx, counter):
 def test_gate_collectable_json_concatenates_with_cat(fx, counter, tmp_path):
     a = render.jsonl(ledger.items(fx / "nested-twice.jsonl", counter))
     b = render.jsonl(ledger.items(fx / "bash.jsonl", counter))
-    (tmp_path / "a.jsonl").write_text(a)
-    (tmp_path / "b.jsonl").write_text(b)
-    corpus = (tmp_path / "a.jsonl").read_text() + (tmp_path / "b.jsonl").read_text()  # cat
+    (tmp_path / "a.jsonl").write_text(a, encoding="utf-8")
+    (tmp_path / "b.jsonl").write_text(b, encoding="utf-8")
+    corpus = (tmp_path / "a.jsonl").read_text(encoding="utf-8") + (tmp_path / "b.jsonl").read_text(encoding="utf-8")  # cat
     recs = [json.loads(ln) for ln in corpus.splitlines()]
     assert len(recs) == len(a.splitlines()) + len(b.splitlines()) == 6
     assert {r["session"] for r in recs} == {"00000000-0000-4000-8000-000000000001",
@@ -588,7 +588,7 @@ def test_gate_an_edited_file_never_shows_two_versions_in_one_row(fx, counter):
     whose file figures both describe version 2 (from the disk, which holds it)."""
     old = next(r for r in records(fx / "edited.jsonl")
                if "toolUseResult" in r)["toolUseResult"]["file"]["content"]
-    new = (fx / "edited.txt").read_text()
+    new = (fx / "edited.txt").read_text(encoding="utf-8")
     old_tokens, new_tokens = counter.count([old, new])
     v1, v2 = long_rows(ledger.items(fx / "edited.jsonl", counter))
     assert (v1["file lines"], v1["file tokens"]) == ("10", f"{old_tokens:,}")
@@ -600,7 +600,7 @@ def test_gate_an_edited_file_never_shows_two_versions_in_one_row(fx, counter):
 def test_gate_a_version_mismatch_renders_unknown(fx, counter):
     old = next(r for r in records(fx / "edited.jsonl")
                if "toolUseResult" in r)["toolUseResult"]["file"]["content"]
-    (fx / "edited.txt").write_text(old + "\n")            # the disk is version 1 again
+    (fx / "edited.txt").write_text(old + "\n", encoding="utf-8")            # the disk is version 1 again
     _, v2 = long_rows(ledger.items(fx / "edited.jsonl", counter))
     assert (v2["file lines"], v2["file tokens"]) == ("~15", "?")
     assert "file changed" in v2["note"]

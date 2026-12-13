@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 
 from sessiontools import hidden_failure as hf
 
@@ -56,7 +57,7 @@ def pybin(tmp_path: Path) -> Path:
     bindir = tmp_path / "pybin"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f'#!/bin/sh\n: > "{tmp_path}/python-ran"\nexec "{sys.executable}" "$@"\n')
+    stub.write_text(f'#!/bin/sh\n: > "{tmp_path}/python-ran"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     stub.chmod(0o755)
     return bindir
 
@@ -230,11 +231,11 @@ def test_an_old_python_is_silent(tmp_path):
     # on the real python with sys.version_info set to 3.9, the argv kept.
     wrapper = ("import sys; prog = sys.argv[1]; sys.argv = ['-c'] + sys.argv[2:]; "
                "sys.version_info = (3, 9, 0); exec(compile(prog, '<c>', 'exec'))")
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I -c "{wrapper}" "$3" "$4" "$5"\n')
+    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I -c "{wrapper}" "$3" "$4" "$5"\n', encoding="utf-8")
     stub.chmod(0o755)
     assert_silent(run_shim("post", post_body(), SEAT, bindir))
     # the same stub without the 3.9 says the note: the guard is what stopped it
-    stub.write_text(stub.read_text().replace("sys.version_info = (3, 9, 0); ", ""))
+    stub.write_text(stub.read_text(encoding="utf-8").replace("sys.version_info = (3, 9, 0); ", ""), encoding="utf-8")
     assert note(run_shim("post", post_body(), SEAT, bindir), "PostToolUse")
 
 
@@ -242,7 +243,7 @@ def test_a_crashing_python_is_silent(tmp_path):
     bindir = tmp_path / "crash"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text("#!/bin/sh\necho boom >&2\nkill -SEGV $$\n")
+    stub.write_text("#!/bin/sh\necho boom >&2\nkill -SEGV $$\n", encoding="utf-8")
     stub.chmod(0o755)
     assert_silent(run_shim("post", post_body(), SEAT, bindir))
 
@@ -300,7 +301,7 @@ def test_the_shim_is_quick_on_a_10kb_output():
 def test_the_module_imports_the_standard_library_only():
     """The shim loads the FILE, never the package: an import of sessiontools
     here would fail there, and the package's imports would cost the budget."""
-    tree = ast.parse(MODULE.read_text())
+    tree = ast.parse(MODULE.read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -311,29 +312,30 @@ def test_the_module_imports_the_standard_library_only():
 
 
 def test_the_shim_loads_the_file_and_never_imports_the_package():
-    code = "\n".join(line for line in SHIM.read_text().splitlines()
+    code = "\n".join(line for line in SHIM.read_text(encoding="utf-8").splitlines()
                      if not line.lstrip().startswith("#"))
     assert "spec_from_file_location" in code
     assert "src/sessiontools/hidden_failure.py" in code
     assert not re.search(r"(from|import) sessiontools", code)
 
 
+@posix_modes
 def test_the_shim_exists_is_executable_and_posix_sh():
     assert SHIM.is_file()
     assert SHIM.stat().st_mode & stat.S_IXUSR
-    assert SHIM.read_text().startswith("#!/bin/sh\n")
+    assert SHIM.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
     assert subprocess.run(["/bin/sh", "-n", str(SHIM)], check=False).returncode == 0
 
 
 def test_the_shim_sources_the_one_picker_and_keeps_no_copy():
-    text = SHIM.read_text()
+    text = SHIM.read_text(encoding="utf-8")
     assert '. "$here/pick-python.sh"' in text
     assert "pick() {" not in text
     assert "SESSIONTOOLS_PYTHON:-" not in text
 
 
 def test_the_shim_checks_the_seat_before_it_reads_stdin():
-    code = [line for line in SHIM.read_text().splitlines()
+    code = [line for line in SHIM.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")]
     seat = next(i for i, line in enumerate(code) if "TASKMASTER_ROLE" in line)
     read = next(i for i, line in enumerate(code) if "$(cat)" in line)
@@ -344,7 +346,7 @@ def test_the_shim_checks_the_seat_before_it_reads_stdin():
 
 
 def test_the_shim_never_answers_with_a_decision():
-    text = SHIM.read_text() + MODULE.read_text()
+    text = SHIM.read_text(encoding="utf-8") + MODULE.read_text(encoding="utf-8")
     for key in ('"decision"', '"permissionDecision"', '"updatedInput"'):
         assert key not in text, key
 
@@ -352,7 +354,7 @@ def test_the_shim_never_answers_with_a_decision():
 # 6. Plugin wiring ----------------------------------------------------------------
 
 def test_hooks_json_runs_pre_on_pretooluse_and_post_on_posttooluse_for_bash():
-    hooks = json.loads(HOOKS.read_text())["hooks"]
+    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
     pre = [(e.get("matcher"), h) for e in hooks["PreToolUse"] for h in e["hooks"]
            if "hidden-failure" in h["command"]]
     post = [(e.get("matcher"), h) for e in hooks["PostToolUse"] for h in e["hooks"]
@@ -366,12 +368,12 @@ def test_hooks_json_runs_pre_on_pretooluse_and_post_on_posttooluse_for_bash():
 def test_hooks_json_never_registers_posttoolusefailure():
     """do-001: a failed Bash call fires PostToolUseFailure only, and it is
     already visible; the note is for exit 0."""
-    hooks = json.loads(HOOKS.read_text())["hooks"]
+    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
     assert "PostToolUseFailure" not in hooks
 
 
 def test_hooks_json_says_what_it_does_and_how_to_switch_it_off():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     start = description.index("hidden-failure, the hidden-failure note")
     para = description[start:description.index(
         "(hooks/hidden-failure, sessiontools.hidden_failure)", start)]

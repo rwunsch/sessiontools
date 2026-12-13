@@ -76,6 +76,8 @@ def bin_dir(tmp_path) -> Path:
     d = tmp_path / "bin"
     d.mkdir()
     for tool in ("mkdir", "cat", "sleep"):
+        if shutil.which(tool) is None:
+            pytest.skip(f"needs the POSIX tool {tool} on PATH; Windows has not")
         (d / tool).symlink_to(shutil.which(tool))
     return d
 
@@ -93,7 +95,7 @@ def stub(bin_dir: Path, text: str, name: str = "pager") -> Path:
 
 def log_lines(home: Path) -> list[dict]:
     f = sdir(home) / "log" / settings.SETTINGS_LOG
-    return [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+    return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
 
 
 def events(home: Path) -> list[str]:
@@ -129,7 +131,7 @@ def test_a_fresh_homes_first_session_reads_its_variables_and_says_nothing(home, 
     done = launch(home, bin_dir, SESSIONMAIL_SUBSCRIBE="lead+example")
     assert done.stdout == "LAUNCHED\n" and done.stderr == ""
     env_file = sdir(home) / "settings" / "mail.d" / "50-env.json"
-    assert json.loads(env_file.read_text()) == {"subscriptions": {"lead+example": True}}
+    assert json.loads(env_file.read_text(encoding="utf-8")) == {"subscriptions": {"lead+example": True}}
     assert "birth-no-schema" not in events(home)
     assert events(home)[0] == OWN       # sessiontools' own first, then the command
     (install,) = commands(home)
@@ -165,7 +167,7 @@ def test_files_already_current_say_nothing(home, bin_dir):
     stub(bin_dir, CURRENT)
     w = host(home, "mail") / "mail.schema.json"
     w.parent.mkdir(parents=True)
-    w.write_text(json.dumps(MAIL_SCHEMA))
+    w.write_text(json.dumps(MAIL_SCHEMA), encoding="utf-8")
     done = launch(home, bin_dir, SESSIONMAIL_SUBSCRIBE="lead+example")
     assert done.stdout == "LAUNCHED\n" and done.stderr == ""
     assert events(home) == [OWN, "schema-install", "env-at-birth"]
@@ -197,7 +199,7 @@ def recorded_pid(pid_file: Path) -> int | None:
     """The child pid the stub wrote, or None when it was killed first: no
     file yet, or a file opened and not yet written."""
     try:
-        text = pid_file.read_text()
+        text = pid_file.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
     return int(text) if text.endswith("\n") and text.strip().isdigit() else None
@@ -286,7 +288,7 @@ def test_the_logged_output_is_capped_and_says_so(home, bin_dir):
 
 def test_the_own_schema_is_the_rendered_one_with_the_settle_variables(home, bin_dir):
     launch(home, bin_dir)
-    assert json.loads(own_schema(home).read_text()) == settle_settings.schema()
+    assert json.loads(own_schema(home).read_text(encoding="utf-8")) == settle_settings.schema()
     env = {"HOME": str(home)}
     assert settings.find_schema("session", env)[0] == own_schema(home)
     named = {k.variable: ".".join(k.path) for k in settings.env_keys("session", env)}
@@ -300,7 +302,7 @@ def test_settle_at_at_birth_lands_in_the_session_layer_as_settle_soft_at(home, b
     done = launch(home, bin_dir, SESSION_SETTLE_AT=at, SESSION_SETTLE_SAY="past {at}")
     assert done.stdout == "LAUNCHED\n" and done.stderr == ""
     env_file = sdir(home) / "settings" / "session.d" / "50-env.json"
-    assert json.loads(env_file.read_text()) == {
+    assert json.loads(env_file.read_text(encoding="utf-8")) == {
         "settle": {"soft": {"at": at, "say": "past {at}"}}}
     assert [(x["variable"], x["key"]) for x in log_lines(home) if x["event"] == "env-at-birth"] \
         == [("SESSION_SETTLE_AT", "settle.soft.at"), ("SESSION_SETTLE_SAY", "settle.soft.say")]
@@ -320,16 +322,16 @@ def test_a_second_launch_leaves_a_current_schema_untouched(home, bin_dir):
 
 def test_a_stale_schema_is_replaced(home, bin_dir):
     own_schema(home).parent.mkdir(parents=True)
-    own_schema(home).write_text('{"title": "old"}')
+    own_schema(home).write_text('{"title": "old"}', encoding="utf-8")
     launch(home, bin_dir)
-    assert json.loads(own_schema(home).read_text()) == settle_settings.schema()
+    assert json.loads(own_schema(home).read_text(encoding="utf-8")) == settle_settings.schema()
     assert [p.name for p in own_schema(home).parent.iterdir()] == [".session.schema.json"]
 
 
 def test_an_own_schema_not_written_is_one_line_and_the_launch_carries_on(home, bin_dir):
     blocker = home / ".sessionkit" / "tools"
     blocker.parent.mkdir(parents=True)
-    blocker.write_text("not a folder")
+    blocker.write_text("not a folder", encoding="utf-8")
     done = launch(home, bin_dir, SESSION_SETTLE_AT="250k")
     assert done.stdout == "LAUNCHED\n"
     (line,) = done.stderr.splitlines()

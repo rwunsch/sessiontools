@@ -18,6 +18,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from platform_support import posix_modes
 from test_account_use import (  # noqa: F401 - the autouse guard is imported to apply here
     World,
     _no_keychain_no_pass_no_claude,
@@ -129,6 +130,7 @@ def test_an_unreadable_file_is_exit_5_and_shows_no_content(cred):
 # --- write --------------------------------------------------------------------------------
 
 
+@posix_modes
 def test_write_replaces_atomically_at_0600_and_leaves_no_temp(cred):
     cred.write_bytes(item(synthetic_token()))
     cred.chmod(0o644)                       # whatever it was, it ends private
@@ -139,6 +141,7 @@ def test_write_replaces_atomically_at_0600_and_leaves_no_temp(cred):
     assert sorted(p.name for p in cred.parent.iterdir()) == [".credentials.json"]
 
 
+@posix_modes
 def test_write_creates_a_missing_file_at_0600(cred):
     blob = item(synthetic_token())
     kc.CredentialsFile(cred).write(blob)

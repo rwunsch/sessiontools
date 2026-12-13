@@ -69,7 +69,7 @@ def write_sidecar(directory: Path, *, pid: int | None = None, agent: str | None 
         data["name"] = name
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{pid}-{sid[:4]}.json"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -265,7 +265,7 @@ def broken_ps(tmp_path: Path) -> str:
     bin_dir = tmp_path / "broken-ps"
     bin_dir.mkdir()
     stub = bin_dir / "ps"
-    stub.write_text("#!/bin/sh\necho 'ps: walled off' >&2\nexit 1\n")
+    stub.write_text("#!/bin/sh\necho 'ps: walled off' >&2\nexit 1\n", encoding="utf-8")
     stub.chmod(0o755)
     return f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
 
@@ -511,7 +511,7 @@ def test_an_unparseable_claim_is_stale(tmp_path, text):
     env = _state_env(tmp_path)
     _lock, path = holders.claim_paths("scout", env)
     path.parent.mkdir(parents=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     assert holders.read_claim("scout", env) is None
 
 
@@ -522,7 +522,7 @@ def test_an_unreadable_claim_is_a_failure_to_measure(tmp_path):
     env = _state_env(tmp_path)
     _lock, path = holders.claim_paths("scout", env)
     path.parent.mkdir(parents=True)
-    path.write_text("{}")
+    path.write_text("{}", encoding="utf-8")
     path.chmod(0)
     try:
         with pytest.raises(holders.ClaimUnreadable, match="could not be read"):
@@ -549,7 +549,7 @@ def test_locked_is_exclusive_and_bounded(tmp_path):
 
 def test_locked_says_why_when_the_state_dir_cannot_be_made(tmp_path):
     blocker = tmp_path / "state"
-    blocker.write_text("a file where the state dir goes")
+    blocker.write_text("a file where the state dir goes", encoding="utf-8")
     with holders.locked("scout", _state_env(tmp_path), wait=0.1) as lock:
         assert not lock.ok and "could not be opened" in lock.why
 
@@ -733,7 +733,7 @@ def test_a_free_hand_launch_claims_the_agent_before_it_execs(tmp_path, sidecars)
     assert result.stderr == ""
     [pid_file] = record.glob("pid.*")
     claim = holders.read_claim("scout", env)
-    assert claim["pid"] == int(pid_file.read_text())
+    assert claim["pid"] == int(pid_file.read_text(encoding="utf-8"))
     assert claim["via"] == "front door" and claim["agent"] == "scout"
     assert claim["sessionId"]                         # the minted id, recorded
 
@@ -773,7 +773,7 @@ def test_two_simultaneous_launches_give_one_holder_and_one_refusal(tmp_path, sid
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "claude"
-    stub.write_text(VENDOR_HOLDS % {"dir": record})
+    stub.write_text(VENDOR_HOLDS % {"dir": record}, encoding="utf-8")
     stub.chmod(0o755)
     root = make_agents_root(tmp_path)
     work = tmp_path / "work"
@@ -801,7 +801,7 @@ def test_an_unreadable_claim_warns_once_and_launches(tmp_path, sidecars):
     env = _run_env(tmp_path, sidecars)
     _lock, path = holders.claim_paths("scout", env)
     path.parent.mkdir(parents=True)
-    path.write_text("{}")
+    path.write_text("{}", encoding="utf-8")
     path.chmod(0)
     try:
         result, record, _ = run(tmp_path, sidecars, "scout", extra=env)
@@ -831,7 +831,7 @@ def test_an_unwritable_claim_warns_once_and_launches(tmp_path, sidecars):
     env = _run_env(tmp_path, sidecars)
     lock, _claim = holders.claim_paths("scout", env)
     lock.parent.mkdir(parents=True)
-    lock.write_text("")
+    lock.write_text("", encoding="utf-8")
     lock.chmod(0o600)
     lock.parent.chmod(0o500)
     try:

@@ -200,7 +200,7 @@ def write_transcript(home, cwd):
     project = home / ".claude" / "projects" / "-proj"
     project.mkdir(parents=True, exist_ok=True)
     line = json.dumps({"type": "user", "cwd": str(cwd)})
-    (project / f"{RESUME_SID}.jsonl").write_text(line + "\n")
+    (project / f"{RESUME_SID}.jsonl").write_text(line + "\n", encoding="utf-8")
 
 
 def test_main_a_resume_compares_the_recorded_cwd(tmp_path, home, monkeypatch, capsys):
@@ -251,7 +251,7 @@ def test_a_symlink_to_a_folder_counts_as_a_folder(home, tmp_path):
 
 
 def test_a_file_named_work_is_refused(home):
-    (home / "work").write_text("notes\n")
+    (home / "work").write_text("notes\n", encoding="utf-8")
     assert home_folder_offer(str(home), {"HOME": str(home)}, "darwin").kind == REFUSE
 
 
@@ -347,12 +347,12 @@ def test_the_made_folder_has_the_umask_mode(home):
 
 def test_yes_with_the_folder_there_moves_and_makes_nothing(home, monkeypatch):
     (home / "work").mkdir()
-    (home / "work" / "keep").write_text("x")
+    (home / "work" / "keep").write_text("x", encoding="utf-8")
     monkeypatch.setattr(os, "mkdir", lambda *_a, **_k: pytest.fail("mkdir on a move"))
     launch, noticed, err = ask(fake_launch(home, home), "y\n")
     assert launch.work_dir == str(home / "work") and noticed
     assert err == f"{WORDING}\n{ASK_MOVE}{PREFIX}starting in ~/work\n"
-    assert (home / "work" / "keep").read_text() == "x"
+    assert (home / "work" / "keep").read_text(encoding="utf-8") == "x"
 
 
 @pytest.mark.parametrize("answer", ["n\n", "N\n", "no\n", "No\n", "yep\n", "sure\n", "q\n"])
@@ -416,7 +416,7 @@ def test_home_unset_asks_nothing(home):
 
 
 @pytest.mark.parametrize("make", [
-    lambda p, t: p.write_text("notes\n"),
+    lambda p, t: p.write_text("notes\n", encoding="utf-8"),
     lambda p, t: p.symlink_to(t / "nowhere"),
 ])
 def test_a_work_that_is_not_a_folder_is_refused_without_a_question(home, tmp_path, make):
@@ -450,8 +450,8 @@ def test_ctrl_c_at_the_question_propagates_and_makes_nothing(home):
 
 def test_a_relative_env_file_is_checked_again_in_the_new_folder(home, capsys):
     (home / "work").mkdir()
-    (home / "work" / ".env").write_text("trap 'rm -rf x' EXIT\n")
-    (home / "abs.env").write_text("trap 'echo' EXIT\n")
+    (home / "work" / ".env").write_text("trap 'rm -rf x' EXIT\n", encoding="utf-8")
+    (home / "abs.env").write_text("trap 'echo' EXIT\n", encoding="utf-8")
     launch = fake_launch(home, home, files=["./.env", str(home / "abs.env")])
     ask(launch, "y\n")
     notes = capsys.readouterr().err.splitlines()
@@ -462,7 +462,7 @@ def test_a_relative_env_file_is_checked_again_in_the_new_folder(home, capsys):
 
 
 def test_a_no_checks_no_env_file_again(home, capsys):
-    (home / ".env").write_text("trap 'rm' EXIT\n")
+    (home / ".env").write_text("trap 'rm' EXIT\n", encoding="utf-8")
     ask(fake_launch(home, home, files=["./.env"]), "n\n")
     assert capsys.readouterr().err == ""
 
@@ -523,7 +523,7 @@ def test_main_no_starts_home_and_warns_exactly_once(at_a_terminal, home):
 
 
 def test_main_refusal_warns_once(at_a_terminal, home):
-    (home / "work").write_text("x")
+    (home / "work").write_text("x", encoding="utf-8")
     code, plan, err = at_a_terminal("\n")
     assert (code, plan.work_dir) == (EXIT_OK, str(home))
     assert err.count(WORDING) == 1

@@ -57,7 +57,7 @@ def write_transcript(home, sid, cwd, project="proj", mtime=None):
     directory = home / ".claude" / "projects" / project
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{sid}.jsonl"
-    path.write_text(f'{{"type":"x","cwd":{json.dumps(str(cwd))}}}\n')
+    path.write_text(f'{{"type":"x","cwd":{json.dumps(str(cwd))}}}\n', encoding="utf-8")
     if mtime is not None:
         os.utime(path, (mtime, mtime))
     return path
@@ -130,7 +130,7 @@ def test_a_bare_resume_carries_the_neutral_voice_line():
 def test_keyed_resume_warning_fires_on_the_pub_artifact(tmp_path):
     keyed_dir = tmp_path / "was-keyed"
     keyed_dir.mkdir()
-    (keyed_dir / resume.KEYED_PUB_FILE).write_text("ssh-ed25519 AAAA stub\n")
+    (keyed_dir / resume.KEYED_PUB_FILE).write_text("ssh-ed25519 AAAA stub\n", encoding="utf-8")
     warning = resume.keyed_resume_warning(str(keyed_dir))
     assert "UNKEYED" in warning
 

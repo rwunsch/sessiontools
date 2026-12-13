@@ -148,7 +148,7 @@ def _host_settings(data, raw=None):
     """Write the `session` tool's host-layer file under the walled HOME."""
     d = host(Path(os.environ["HOME"]), "session")
     d.mkdir(parents=True, exist_ok=True)
-    (d / "session.json").write_text(raw if raw is not None else json.dumps(data))
+    (d / "session.json").write_text(raw if raw is not None else json.dumps(data), encoding="utf-8")
 
 
 def _refusal(cli=("--model", "fable"), environ=None, declared=None):
@@ -303,7 +303,7 @@ def test_the_template_layer_supplies_the_address_and_host_overrides_it():
     d = host(Path(os.environ["HOME"]), "session")
     d.mkdir(parents=True)
     (d / "session.template.json").write_text(
-        json.dumps({"operator": {"address": "shipped@ops.example"}}))
+        json.dumps({"operator": {"address": "shipped@ops.example"}}), encoding="utf-8")
     assert p.operator_ask_address({}) == "shipped@ops.example"
     _host_settings({"operator": {"address": "host@ops.example"}})
     assert p.operator_ask_address({}) == "host@ops.example"
@@ -475,9 +475,9 @@ def test_git24_ignores_the_agents_own_config_override(tmp_path):
     repo = git_repo(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
-    (home / ".gitconfig").write_text("[user]\n\tname = A Human\n\temail = human@example.test\n")
+    (home / ".gitconfig").write_text("[user]\n\tname = A Human\n\temail = human@example.test\n", encoding="utf-8")
     agent_cfg = tmp_path / "agent-gitconfig"
-    agent_cfg.write_text("[user]\n\tname = An Agent\n\temail = agent@example.test\n")
+    agent_cfg.write_text("[user]\n\tname = An Agent\n\temail = agent@example.test\n", encoding="utf-8")
     identity = p.resolve_committer_identity(
         repo, environ={"GIT_COMMITTER_NAME": "An Agent", "HOME": str(home),
                        "GIT_CONFIG_GLOBAL": str(agent_cfg)})
@@ -626,7 +626,7 @@ def test_the_plan_renders_no_override_inside_an_opted_in_store(tmp_path):
 def test_the_plan_renders_the_human_outside_the_opted_in_store(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    (home / ".gitconfig").write_text("[user]\n\tname = A Human\n\temail = human@example.test\n")
+    (home / ".gitconfig").write_text("[user]\n\tname = A Human\n\temail = human@example.test\n", encoding="utf-8")
     store = tmp_path / "store"
     store.mkdir()
     plan = plan_for(tmp_path, "claude:\n  effort: high\n", flags=["--dry-run"],

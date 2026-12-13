@@ -13,6 +13,8 @@ import os
 from datetime import datetime
 
 import pytest
+from platform_support import write_text
+from sessionplatform.paths import native
 
 from sessiontools import cli, commands, past
 from sessiontools.ledger import transcript
@@ -43,10 +45,9 @@ def _write(path, records):
     """Write the transcript and stamp its mtime with its LAST record, as a
     live transcript's is. The stamps are 2030 fixtures, ahead of the clock,
     and `--since` skips a file last written before it (ST-330)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    write_text(path, "".join(json.dumps(r) + "\n" for r in records))
     last = max(datetime.fromisoformat(r["timestamp"]) for r in records)
-    os.utime(path, (last.timestamp(), last.timestamp()))
+    os.utime(native(path), (last.timestamp(), last.timestamp()))
 
 
 @pytest.fixture
@@ -72,13 +73,13 @@ def world(tmp_path, monkeypatch):
                                       _result("n1", "2030-06-09T03:00:01.000Z", sid=NOBODY)])
     sessions = tmp_path / "sessions"
     (sessions / KIN / "settings").mkdir(parents=True)
-    (sessions / KIN / "settings" / "session.json").write_text('{"agent": "kin"}')
+    (sessions / KIN / "settings" / "session.json").write_text('{"agent": "kin"}', encoding="utf-8")
     (sessions / RESUMED).mkdir()
-    (sessions / RESUMED / "identity.md").write_text("# Who you are\n\n- **Seat**: kin\n")
+    (sessions / RESUMED / "identity.md").write_text("# Who you are\n\n- **Seat**: kin\n", encoding="utf-8")
     (sessions / OTHER).mkdir()
-    (sessions / OTHER / "identity.md").write_text("# Who you are\n\n- **Seat**: other\n")
+    (sessions / OTHER / "identity.md").write_text("# Who you are\n\n- **Seat**: other\n", encoding="utf-8")
     (sessions / NOBODY).mkdir()
-    (sessions / NOBODY / "identity.md").write_text("# Who you are\n\n- **Seat**: none (no seat)\n")
+    (sessions / NOBODY / "identity.md").write_text("# Who you are\n\n- **Seat**: none (no seat)\n", encoding="utf-8")
     monkeypatch.setenv("CLAUDE_PROJECTS_DIR", str(tmp_path / "projects"))
     monkeypatch.setenv("SESSIONS_DIR", str(sessions))
     for var in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "SESSION_ID"):
@@ -216,10 +217,10 @@ def test_which_record_names_the_seat(world):
     assert past.seat_of(OTHER) == "other"
     assert past.seat_of(NOBODY) is None        # "none (no seat)" names nobody
     (world / "sessions" / NOBODY / "birth-cert.txt").write_text(
-        f"session-birth-v1\nsession-id: {NOBODY}\nagent: kin\n")
+        f"session-birth-v1\nsession-id: {NOBODY}\nagent: kin\n", encoding="utf-8")
     assert past.seat_of(NOBODY) is None        # sessionmail's file is never read
     (world / "sessions" / RESUMED / "settings").mkdir()
-    (world / "sessions" / RESUMED / "settings" / "session.json").write_text('{"agent": "x"}')
+    (world / "sessions" / RESUMED / "settings" / "session.json").write_text('{"agent": "x"}', encoding="utf-8")
     assert past.seat_of(RESUMED) == "x"        # sessiontools' own record wins
 
 

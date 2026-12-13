@@ -70,7 +70,7 @@ def message_stub(directory: Path, code: int = 0, stderr: str = "") -> Path:
     calls = directory / "message.calls"
     stub = directory / "message"
     stub.write_text(MESSAGE_STUB % {"calls": calls, "stdout": f"/box/{SEAT}" if code == 0 else "",
-                                    "stderr": stderr, "code": code})
+                                    "stderr": stderr, "code": code}, encoding="utf-8")
     stub.chmod(0o755)
     return calls
 
@@ -138,7 +138,7 @@ def write_sidecar(env: dict, pid: int | None = None, sid: str = SID, agent: str 
     (directory / f"{pid}.json").write_text(json.dumps(
         {"pid": pid, "sessionId": sid, "agent": agent, "status": "idle",
          "procStart": proc_start(os.getpid()), "tmux": tmux, "cwd": "/nowhere",
-         "updatedAt": int(time.time() * 1000), "startedAt": int(time.time() * 1000)}))
+         "updatedAt": int(time.time() * 1000), "startedAt": int(time.time() * 1000)}), encoding="utf-8")
 
 
 def e2e_path(tmp_path: Path, stubs: Path) -> str:
@@ -168,7 +168,7 @@ def test_first_bare_start_takes_the_seat(tmp_path, macos, work):
     assert claim["pid"] == os.getpid() and claim["procStart"] == proc_start(os.getpid())
     assert claim["agent"] == SEAT and claim["via"] == "bare start" and claim["pane"] is None
     assert said == [f"this session is {SEAT}, the default seat on this host (box {SEAT})"]
-    calls = (tmp_path / "stubs" / "message.calls").read_text().splitlines()
+    calls = (tmp_path / "stubs" / "message.calls").read_text(encoding="utf-8").splitlines()
     assert calls == [f"box path {SEAT}"]
 
 
@@ -229,10 +229,10 @@ def test_unparseable_claim_is_stale(tmp_path, macos, work, text):
     env = seat_env(tmp_path)
     _lock, path = holders.claim_paths(SEAT, env)
     path.parent.mkdir(parents=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     launch, _minted, _line, _said = bare(env)
     assert took_the_seat(launch)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     write_sidecar(env)
     launch, _minted, _line, [line] = bare(env)
     assert launch.agent.name == "" and f"held by session {SID}" in line
@@ -478,13 +478,13 @@ def test_simultaneous_bare_starts_give_one_holder(tmp_path, case):
     record.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "claude").write_text(SEAT_STUB % {"dir": record})
+    (bin_dir / "claude").write_text(SEAT_STUB % {"dir": record}, encoding="utf-8")
     (bin_dir / "claude").chmod(0o755)
     order = tmp_path / "order"
     order.mkdir()
     shim = tmp_path / "shim"
     shim.mkdir()
-    (shim / "sitecustomize.py").write_text(ORDER_SHIM)
+    (shim / "sitecustomize.py").write_text(ORDER_SHIM, encoding="utf-8")
     env = clean_env(**seat_env(tmp_path, path=f"{tmp_path / 'stubs'}{os.pathsep}{bin_dir}"
                                f"{os.pathsep}{os.environ['PATH']}",
                                SINGLETON_ORDER_DIR=str(order), SINGLETON_ORDER_CASE=case))
@@ -503,12 +503,12 @@ def test_simultaneous_bare_starts_give_one_holder(tmp_path, case):
     results = [(run.wait(timeout=60), *run.communicate()) for run in runs]
     assert [code for code, _out, _err in results] == [0, 0, 0, 0], results
     assert not list(order.glob("timeout-*")), sorted(path.name for path in order.iterdir())
-    argvs = {path.name.split(".")[1]: path.read_text().split("\0")[:-1]
+    argvs = {path.name.split(".")[1]: path.read_text(encoding="utf-8").split("\0")[:-1]
              for path in record.glob("argv.*")}
     seats = [pid for pid, argv in argvs.items() if "--agent" in argv]
     assert len(seats) == 1, argvs
     holder = seats[0]
-    holder_sid = (record / f"sid.{holder}").read_text()
+    holder_sid = (record / f"sid.{holder}").read_text(encoding="utf-8")
     waiters = set(argvs) - {holder}
     assert len(waiters) == 3 and marked(order, "holding") == {holder}, argvs
     assert marked(order, "checked") == waiters                   # each read HELD
@@ -519,7 +519,7 @@ def test_simultaneous_bare_starts_give_one_holder(tmp_path, case):
         assert waiters <= marked(order, "blocked")       # all three contended the lock
         assert all(f"is held by a session (id not known yet) (pid {holder}" in err
                    for err in held), held
-        claim = json.loads(holders.claim_paths(SEAT, env)[1].read_text())
+        claim = json.loads(holders.claim_paths(SEAT, env)[1].read_text(encoding="utf-8"))
         assert claim["pid"] == int(holder) and claim["sessionId"] == holder_sid
     else:
         assert len(waiters & marked(order, "blocked")) >= 2     # they contended three ways
@@ -625,7 +625,7 @@ def test_busy_seat_lock_starts_plain(tmp_path, macos, work, monkeypatch):
 
 
 def test_unwritable_state_dir_starts_plain(tmp_path, macos, work):
-    (tmp_path / "state").write_text("a file where the state dir goes")
+    (tmp_path / "state").write_text("a file where the state dir goes", encoding="utf-8")
     env = seat_env(tmp_path)
     launch, _minted, _line, [line] = bare(env)
     assert launch.agent.name == "" and "could not be opened" in line
@@ -679,11 +679,11 @@ def test_keyed_shadowing_file_takes_the_seat(tmp_path, macos, work):
     stub, record = write_key_init_stub(tmp_path)
     env = seat_env(tmp_path, SESSION_KEY_INIT=stub)
     (tmp_path / "agents" / f"{SEAT}.md").write_text(
-        "---\ndescription: mine\nstart:\n  keyed: true\n---\n")
+        "---\ndescription: mine\nstart:\n  keyed: true\n---\n", encoding="utf-8")
     launch, minted, _line, _said = bare(env)
     assert took_the_seat(launch) and launch.keyed and minted.session_id == STUB_SID
     assert claim_of(env)["sessionId"] == STUB_SID and claim_of(env)["pid"] == os.getpid()
-    assert f"--agent-name {SEAT}" in Path(record).read_text()
+    assert f"--agent-name {SEAT}" in Path(record).read_text(encoding="utf-8")
 
 
 # ---------- the escape hatch, the dry run --------------------------------------------
@@ -697,7 +697,7 @@ def test_dash_is_always_plain(tmp_path):
         tmp_path, "-", extra_env={"SESSION_STATE_DIR": str(tmp_path / "state"),
                                   "PATH": e2e_path(tmp_path, stubs)})
     assert result.returncode == 0, result.stderr
-    assert "--agent" not in (record / "argv").read_text().split("\0")
+    assert "--agent" not in (record / "argv").read_text(encoding="utf-8").split("\0")
     assert result.stderr == ""
     assert not calls.exists() and not (tmp_path / "state").exists()
 
@@ -717,11 +717,11 @@ def test_first_bare_start_takes_the_seat_end_to_end(tmp_path):
         extra_env={"SESSION_STATE_DIR": str(state),
                    "PATH": e2e_path(tmp_path, stubs)})
     assert result.returncode == 0, result.stderr
-    argv = (record / "argv").read_text().split("\0")[:-1]
+    argv = (record / "argv").read_text(encoding="utf-8").split("\0")[:-1]
     assert argv[argv.index("--agent") + 1] == SEAT and "--agents" in argv
-    claim = json.loads((state / "holders" / f"{SEAT}.json").read_text())
-    assert claim["pid"] == int((record / "pid").read_text())
-    assert claim["sessionId"] == (record / "sid").read_text()
+    claim = json.loads((state / "holders" / f"{SEAT}.json").read_text(encoding="utf-8"))
+    assert claim["pid"] == int((record / "pid").read_text(encoding="utf-8"))
+    assert claim["sessionId"] == (record / "sid").read_text(encoding="utf-8")
     assert f"this session is {SEAT}, the default seat on this host" in result.stderr
 
 
@@ -752,16 +752,16 @@ def test_dry_run_reports_the_seat_and_writes_no_claim(tmp_path, macos, work, mon
 def test_birth_settings_name_the_seat_and_no_package_file(tmp_path, macos, work):
     env = seat_env(tmp_path)
     _launch, minted, _line, _said = bare(env)
-    birth = json.loads(Path(minted.session_dir, BIRTH_SETTINGS).read_text())
+    birth = json.loads(Path(minted.session_dir, BIRTH_SETTINGS).read_text(encoding="utf-8"))
     assert birth == {"agent": SEAT}
 
 
 def test_birth_settings_record_a_shadowing_file(tmp_path, macos, work):
     env = seat_env(tmp_path)
     shadow = tmp_path / "agents" / f"{SEAT}.md"
-    shadow.write_text("---\ndescription: mine\n---\n")
+    shadow.write_text("---\ndescription: mine\n---\n", encoding="utf-8")
     _launch, minted, _line, _said = bare(env)
-    birth = json.loads(Path(minted.session_dir, BIRTH_SETTINGS).read_text())
+    birth = json.loads(Path(minted.session_dir, BIRTH_SETTINGS).read_text(encoding="utf-8"))
     assert birth == {"agent": SEAT, "agent_file": os.path.realpath(shadow)}
 
 

@@ -9,6 +9,9 @@ acts on a POSIX host.
   for every `Popen` on Windows and skips the test when it answers.
 - `posix_modes`: marker for a test that asserts file modes or owners, which
   Windows has not (`stat` there knows the read-only bit alone).
+- `mkfifo(path)` and `utime_nofollow(path, times)`: `os.mkfifo` (a skip where there
+  is none) and `os.utime(..., follow_symlinks=False)` (without the flag where the
+  host cannot take it).
 - `mkdirs(path)` and `write_text(path, text)`: make a directory tree and write a
   file at any length, through `sessionplatform.paths.native` (a Windows path
   of 248 characters or more needs the `\\\\?\\` form).
@@ -76,6 +79,22 @@ def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
     if argv0 in POSIX_TOOLS and shutil.which(argv0, path=path) is None:
         return f"runs {argv0}, a POSIX program that Windows has not"
     return None
+
+
+def mkfifo(path: str | os.PathLike[str], mode: int = 0o666) -> None:
+    """`os.mkfifo`, or a SKIP where the host has no named pipes in the file system."""
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("needs os.mkfifo: Windows has no named pipes in the file system")
+    os.mkfifo(path, mode)
+
+
+def utime_nofollow(path: str | os.PathLike[str], times: tuple[float, float]) -> None:
+    """`os.utime(path, times, follow_symlinks=False)` where the host can set a
+    link's own times, else on what the link names (Windows)."""
+    if os.utime in os.supports_follow_symlinks:
+        os.utime(path, times, follow_symlinks=False)
+    else:
+        os.utime(path, times)
 
 
 def mkdirs(path: str | os.PathLike[str]) -> Path:

@@ -68,7 +68,7 @@ class World:
         path.write_text(json.dumps({
             "pid": pid, "sessionId": sid, "status": status, "updatedAt": updated * 1000,
             "procStart": START, "startedAt": T0 * 1000, "cwd": CWD, "name": name,
-            "agent": "foreman", "version": "2.1.289"}))
+            "agent": "foreman", "version": "2.1.289"}), encoding="utf-8")
         (self.root / sid).mkdir(exist_ok=True)
         return path
 
@@ -77,7 +77,7 @@ class World:
         path.parent.mkdir(exist_ok=True)
         data = {"v": 1, "at": at, "harness": "claude-code", "event": "Stop", "background": 1}
         data.update(body)
-        path.write_text(json.dumps(data) + "\n")
+        path.write_text(json.dumps(data) + "\n", encoding="utf-8")
         return path
 
     def unmark(self, sid: str = SID) -> None:
@@ -146,7 +146,7 @@ def test_a_reused_pid_is_not_the_seat(world):
 ])
 def test_a_corrupt_or_foreign_mark_is_no_mark(world, text):
     world.car("busy", updated=NOW - 600)
-    (world.root / SID / turn.MARK).write_text(text)
+    (world.root / SID / turn.MARK).write_text(text, encoding="utf-8")
     today(cc.find(SID))
 
 
@@ -294,7 +294,7 @@ class Hook:
         self.bin.mkdir()
         self.pymark = root / "python-started"
         py = self.bin / "python3"
-        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n')
+        py.write_text(f'#!/bin/sh\necho x >> "{self.pymark}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
         py.chmod(0o755)
 
     def env(self, **extra) -> dict:
@@ -315,12 +315,12 @@ class Hook:
 
     def python_runs(self) -> int:
         try:
-            return len(self.pymark.read_text().split())
+            return len(self.pymark.read_text(encoding="utf-8").split())
         except FileNotFoundError:
             return 0
 
     def body(self) -> dict:
-        return json.loads(self.mark.read_text())
+        return json.loads(self.mark.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -330,7 +330,7 @@ def hook(tmp_path):
 
 def verb_of(event: str) -> str:
     """The verb hooks.json gives EVENT's busy-sound command."""
-    hooks = json.loads(HOOKS.read_text())["hooks"]
+    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
     commands = [h["command"] for e in hooks[event] for h in e["hooks"] if "busy-sound" in h["command"]]
     assert len(commands) == 1, event
     return commands[0].split()[-1]
@@ -347,7 +347,7 @@ def test_stop_writes_the_mark_with_the_contract_body(hook):
     assert (data["v"], data["harness"], data["event"], data["background"]) == (
         1, "claude-code", "Stop", 2)
     assert isinstance(data["at"], float) and before <= data["at"] <= time.time()
-    assert hook.mark.read_text().count("\n") == 1                  # one JSON line
+    assert hook.mark.read_text(encoding="utf-8").count("\n") == 1                  # one JSON line
     assert oct(hook.mark.stat().st_mode & 0o777) == "0o600"
     assert sorted(p.name for p in hook.dir.iterdir()) == [turn.MARK]   # no temp left behind
 
@@ -377,9 +377,9 @@ def test_a_subagents_event_changes_nothing(hook, event):
     hook.run(verb_of(event), event, agent)                   # sets nothing
     assert not hook.mark.exists()
     hook.run("stop", "Stop", {"background_tasks": [{"status": "running"}]})
-    before = hook.mark.read_text()
+    before = hook.mark.read_text(encoding="utf-8")
     hook.run(verb_of(event), event, agent)                   # clears nothing, rewrites nothing
-    assert hook.mark.read_text() == before
+    assert hook.mark.read_text(encoding="utf-8") == before
 
 
 def test_a_parent_whose_tool_input_says_agent_id_still_clears(hook):
@@ -393,7 +393,7 @@ def test_a_parent_whose_tool_input_says_agent_id_still_clears(hook):
 def test_switched_off_nothing_is_written_or_cleared(hook, switch):
     hook.run("stop", "Stop", SESSIONTOOLS_HOOK_TURN=switch)
     assert not hook.mark.exists()
-    hook.mark.write_text('{"v": 1, "at": 1.0}\n')
+    hook.mark.write_text('{"v": 1, "at": 1.0}\n', encoding="utf-8")
     for verb, event in (("arm", "PreToolUse"), ("clear", "UserPromptSubmit"), ("clear", "SessionEnd")):
         hook.run(verb, event, SESSIONTOOLS_HOOK_TURN=switch)
     assert hook.mark.exists()
@@ -517,6 +517,6 @@ def test_the_shim_parses():
 
 
 def test_hooks_json_documents_the_switch():
-    description = json.loads(HOOKS.read_text())["description"]
+    description = json.loads(HOOKS.read_text(encoding="utf-8"))["description"]
     assert turn.SWITCH_ENV in description and "DEFAULT OFF" in description
     assert "turn-ended" in description

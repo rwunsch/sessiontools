@@ -332,7 +332,7 @@ def pybin(tmp_path: Path) -> Path:
     bindir = tmp_path / "pybin"
     bindir.mkdir()
     stub = bindir / "python3"
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     stub.chmod(0o755)
     return bindir
 
@@ -402,7 +402,7 @@ def test_a_payload_with_no_md_never_starts_python(tmp_path, seat):
     bindir = tmp_path / "loud"
     bindir.mkdir()
     loud = bindir / "python3"
-    loud.write_text("#!/bin/sh\necho LOUD\n")
+    loud.write_text("#!/bin/sh\necho LOUD\n", encoding="utf-8")
     loud.chmod(0o755)
     body = write(tmp_path / "doc.txt", "shape\n")
     assert_silent(run_shim(body, {**seat, "SESSIONTOOLS_PYTHON": str(loud)}, bindir))
@@ -413,7 +413,7 @@ def test_the_shim_is_silent_on_bad_json_and_a_crash(tmp_path, pybin, seat):
     crash = tmp_path / "crash"
     crash.mkdir()
     bad = crash / "python3"
-    bad.write_text("#!/bin/sh\nkill -9 $$\n")
+    bad.write_text("#!/bin/sh\nkill -9 $$\n", encoding="utf-8")
     bad.chmod(0o755)
     body = write(tmp_path / "doc.md", "shape\n")
     assert_silent(run_shim(body, {**seat, "SESSIONTOOLS_PYTHON": str(bad)}, crash))
@@ -452,7 +452,7 @@ def test_the_shim_is_silent_on_a_python_older_than_3_11(tmp_path, seat):
 def test_the_shim_without_its_helpers_is_silent(tmp_path, pybin, seat):
     lone = tmp_path / "lone"
     lone.mkdir()
-    (lone / "md-lint").write_text(SHIM.read_text())
+    (lone / "md-lint").write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
     body = write(tmp_path / "doc.md", "shape\n")
     assert_silent(run_shim(body, seat, pybin, shim=lone / "md-lint"))
 
@@ -460,7 +460,7 @@ def test_the_shim_without_its_helpers_is_silent(tmp_path, pybin, seat):
 # 5. Wiring -------------------------------------------------------------------------
 
 def test_hooks_json_wires_post_tool_use_on_write_and_edit():
-    hooks = json.loads(HOOKS.read_text())
+    hooks = json.loads(HOOKS.read_text(encoding="utf-8"))
     entries = hooks["hooks"]["PostToolUse"]
     assert entries == [{"matcher": "Write|Edit|MultiEdit", "hooks": [{
         "type": "command", "command": '"${CLAUDE_PLUGIN_ROOT}/hooks/md-lint"', "timeout": 5}]}, {"matcher": "Bash", "hooks": [{

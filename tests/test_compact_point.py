@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 import pytest
+from platform_support import write_text
 from settings_support import host
 from start_support import launch_e2e
 
@@ -43,11 +44,11 @@ def launched(home: Path, *argv: str, door: dict | str | None = None) -> Path:
     vendor = ["claude", "--session-id", SID, *argv]
     if isinstance(door, dict):
         path = launch / "session-start-settings-abcd1234.json"
-        path.write_text(json.dumps(door, indent=2, sort_keys=True) + "\n")
+        write_text(path, json.dumps(door, indent=2, sort_keys=True) + "\n")
         vendor += ["--settings", str(path)]
     elif isinstance(door, str):
         vendor += ["--settings", door]
-    (launch / "command").write_text(render_command(vendor, "session start x", str(home)))
+    write_text(launch / "command", render_command(vendor, "session start x", str(home)))
     return launch
 
 
@@ -96,17 +97,17 @@ def test_a_percent_alone_sets_no_point(home):
 def test_a_missing_or_broken_door_is_none_never_a_raise(home):
     launched(home, door=str(home / "gone.json"))
     assert cp.compact_at(SID, env_for(home)) is None
-    (home / "bad.json").write_text("{not json")
+    (home / "bad.json").write_text("{not json", encoding="utf-8")
     (home / "sessions" / SID / "launch" / "command").unlink()
     (home / "sessions" / SID / "launch" / "command").write_text(
-        render_command(["claude", "--settings", str(home / "bad.json")], "", ""))
+        render_command(["claude", "--settings", str(home / "bad.json")], "", ""), encoding="utf-8")
     assert cp.compact_at(SID, env_for(home)) is None
 
 
 def test_a_record_that_will_not_split_is_none(home):
     launch = home / "sessions" / SID / "launch"
     launch.mkdir(parents=True)
-    (launch / "command").write_text("vendor: claude --settings 'unclosed\n")
+    (launch / "command").write_text("vendor: claude --settings 'unclosed\n", encoding="utf-8")
     assert cp.launch_argv(SID, env_for(home)) is None
     assert cp.compact_at(SID, env_for(home)) is None
 
@@ -133,7 +134,7 @@ def test_an_inline_settings_value_is_read_too(home):
 
 
 def test_a_tilde_door_is_under_the_launchs_home(home):
-    (home / "crew.json").write_text(json.dumps({"autoCompactWindow": 200_000}))
+    (home / "crew.json").write_text(json.dumps({"autoCompactWindow": 200_000}), encoding="utf-8")
     launched(home, door="~/crew.json")
     assert cp.compact_at(SID, env_for(home)) == 167_000
 
@@ -188,7 +189,7 @@ def test_auto_compact_disabled_in_the_door_is_no_point(home):
 
 def claude_file(path: Path, data: dict | str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -320,7 +321,7 @@ def test_a_real_launch_door_is_read_back(tmp_path):
     scratch = tmp_path / "scratch-home"
     w = host(scratch, "claude-code") / "claude-code.json"
     w.parent.mkdir(parents=True, exist_ok=True)
-    w.write_text(json.dumps({"autoCompactWindow": 400_000, "idleCompaction": False}))
+    w.write_text(json.dumps({"autoCompactWindow": 400_000, "idleCompaction": False}), encoding="utf-8")
     result, _record, _work = launch_e2e(tmp_path, "scout", extra_env={"HOME": str(scratch)})
     assert result.returncode == 0, result.stderr
     (command,) = tmp_path.rglob("launch/command")
@@ -329,7 +330,7 @@ def test_a_real_launch_door_is_read_back(tmp_path):
     env = {"HOME": str(scratch), "SESSIONS_DIR": str(sessions)}
     point = cp.read(sid, env)
     assert point is not None and point.at == 367_000 and point.window == 400_000
-    door = json.loads(Path(point.source.removeprefix("--settings ")).read_text())
+    door = json.loads(Path(point.source.removeprefix("--settings ")).read_text(encoding="utf-8"))
     assert door["idleCompaction"] is False
 
 

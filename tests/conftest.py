@@ -144,7 +144,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     mute = tmp_path_factory.mktemp("no-players")
     for name in ("paplay", "pw-play", "aplay"):
         stub = mute / name
-        stub.write_text("#!/bin/sh\nexit 0\n")
+        stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         stub.chmod(0o755)
     monkeypatch.setenv("PATH", f"{mute}{os.pathsep}{os.environ.get('PATH', '')}")
     # No test runs launchctl (ST-132 do-004): `session sound engine`'s
@@ -161,7 +161,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     # manager is the platform's own, never a caller's override. A test that
     # wants systemd points SESSIONPLATFORM_SYSTEMCTL at its FakeSystemctl.
     fenced = tmp_path_factory.mktemp("no-systemctl") / "systemctl"
-    fenced.write_text("#!/bin/sh\necho 'systemctl is fenced off in tests' >&2\nexit 97\n")
+    fenced.write_text("#!/bin/sh\necho 'systemctl is fenced off in tests' >&2\nexit 97\n", encoding="utf-8")
     fenced.chmod(0o755)
     monkeypatch.setenv("SESSIONPLATFORM_SYSTEMCTL", str(fenced))
     for variable in ("SESSIONKIT_SYSTEMCTL", "SESSIONPLATFORM_SERVICE_MANAGER",
@@ -196,7 +196,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     os.mkdir(walled)
     for name in WALLED_STUBS:
         stub = os.path.join(walled, name)
-        with open(stub, "w") as handle:
+        with open(stub, "w", encoding="utf-8") as handle:
             handle.write(f"#!/bin/sh\necho '{name} is walled off in tests' >&2\nexit 97\n")
         os.chmod(stub, 0o755)
     monkeypatch.setenv("PATH", walled + os.pathsep + os.environ.get("PATH", ""))

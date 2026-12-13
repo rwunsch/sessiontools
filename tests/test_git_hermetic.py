@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import git_support
 from git_support import HOOKS_OFF, hermetic_env
 from test_export_ignore import git as export_ignore_git
 from test_reap import git as reap_git
@@ -30,15 +31,15 @@ def hostile(tmp_path, monkeypatch):
     hooks = tmp_path / "hostile-hooks"
     hooks.mkdir()
     pre_commit = hooks / "pre-commit"
-    pre_commit.write_text("#!/bin/sh\necho hostile hook ran >&2\nexit 1\n")
+    pre_commit.write_text("#!/bin/sh\necho hostile hook ran >&2\nexit 1\n", encoding="utf-8")
     pre_commit.chmod(0o755)
     config = f"[core]\n\thooksPath = {hooks}\n[commit]\n\tgpgsign = true\n"
     gitconfig = tmp_path / "hostile.gitconfig"
-    gitconfig.write_text(config)
+    gitconfig.write_text(config, encoding="utf-8")
     home = tmp_path / "hostile-home"
     (home / ".config" / "git").mkdir(parents=True)
-    (home / ".gitconfig").write_text(config)
-    (home / ".config" / "git" / "ignore").write_text("*\n")
+    (home / ".gitconfig").write_text(config, encoding="utf-8")
+    (home / ".config" / "git" / "ignore").write_text("*\n", encoding="utf-8")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(gitconfig))
@@ -52,7 +53,7 @@ def test_the_hostile_config_breaks_a_plain_commit(hostile):
     """The control: without the hermetic env, the caller's hook runs and fails."""
     repo = hostile / "plain"
     subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
-    (repo / "f.txt").write_text("x\n")
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
     status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"],
                             check=True, capture_output=True, text=True).stdout
     assert status == ""                                   # the XDG ignore hides it
@@ -75,7 +76,7 @@ def test_a_fixture_helper_commits_under_a_hostile_config(hostile, git):
     repo = hostile / "fixture"
     repo.mkdir()
     git(repo, "init", "-q")
-    (repo / "f.txt").write_text("x\n")
+    (repo / "f.txt").write_text("x\n", encoding="utf-8")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "fixture")
     tracked = subprocess.run(["git", "-C", str(repo), "ls-files"], check=True,
@@ -89,8 +90,8 @@ def test_hermetic_env_drops_every_inherited_git_variable():
     assert env["PATH"] == "/bin"
     assert "GIT_DIR" not in env and "GIT_CONFIG_COUNT" not in env
     assert env["GIT_AUTHOR_NAME"] == "t"
-    assert (env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_NOSYSTEM"]) == (os.devnull, "1")
-    assert env["XDG_CONFIG_HOME"] == os.devnull
+    assert (env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_NOSYSTEM"]) == (git_support.BLANK_FILE, "1")
+    assert env["XDG_CONFIG_HOME"] == git_support.BLANK_DIR
 
 
 def test_hermetic_env_defaults_to_the_live_environ(monkeypatch):

@@ -67,7 +67,7 @@ def _set_mail_host(value) -> None:
         return
     mail_dir = host(Path(os.environ["HOME"]), op_mod.MAIL_SETTINGS_TOOL)
     mail_dir.mkdir(parents=True, exist_ok=True)
-    (mail_dir / "mail.json").write_text(json.dumps({op_mod.MAIL_HOST_KEY: value}))
+    (mail_dir / "mail.json").write_text(json.dumps({op_mod.MAIL_HOST_KEY: value}), encoding="utf-8")
 
 
 # (row id, env, mail `host` setting, live hostname, expected short host)

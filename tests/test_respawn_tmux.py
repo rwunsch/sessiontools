@@ -173,7 +173,7 @@ class Server:
         self.sidecars.mkdir(parents=True, exist_ok=True)
         self.seat_script = tmp / "seat.py"
         config = {"ctl": str(self.ctl), "sidecars": str(self.sidecars), "linger": linger}
-        self.seat_script.write_text(SEAT.replace("@@CONFIG@@", repr(json.dumps(config))))
+        self.seat_script.write_text(SEAT.replace("@@CONFIG@@", repr(json.dumps(config))), encoding="utf-8")
         # HOME is the test's and `-f /dev/null`: no user tmux.conf is read.
         out = self.tmux("-f", "/dev/null", "new-session", "-d", "-x", "200", "-y", "50",
                         "-s", "agents", "sleep 300")
@@ -197,7 +197,7 @@ class Server:
     def seats(self) -> dict[str, dict]:
         found = {}
         for path in self.ctl.glob("seat-*.json"):
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
             found[data["sid"]] = data
         return found
 
@@ -212,15 +212,15 @@ class Server:
 
     def trigger(self, sid: str, *argv: str) -> None:
         go = self.ctl / f"go-{sid}"
-        (self.ctl / "go.tmp").write_text(json.dumps([*RESPAWN, *argv]))
+        (self.ctl / "go.tmp").write_text(json.dumps([*RESPAWN, *argv]), encoding="utf-8")
         os.rename(self.ctl / "go.tmp", go)
 
     def answer(self, sid: str) -> tuple[int, str]:
         """The respawn child's exit code and its output."""
         rc = wait_for(lambda: (self.ctl / f"rc-{sid}").exists())
         assert rc, "the seat never ran the respawn"
-        return (int((self.ctl / f"rc-{sid}").read_text()),
-                (self.ctl / f"out-{sid}").read_text())
+        return (int((self.ctl / f"rc-{sid}").read_text(encoding="utf-8")),
+                (self.ctl / f"out-{sid}").read_text(encoding="utf-8"))
 
 
 # ---------- (i)-(v): a hand-started seat, a written record, a stub `session` --------------------
@@ -232,7 +232,7 @@ class Hand(Server):
         ctl = tmp / "ctl"
         stub = self.bin / "session"
         stub.write_text(f"#!{sys.executable}\n" + STUB_SESSION.replace("@@CTL@@",
-                                                                      repr(str(ctl))))
+                                                                      repr(str(ctl))), encoding="utf-8")
         stub.chmod(0o755)
         # Before the server is born: the pane (and so its respawn) finds the stub.
         monkeypatch.setenv("PATH", f"{self.bin}{os.pathsep}{os.environ['PATH']}")
@@ -256,10 +256,10 @@ class Hand(Server):
         launch.mkdir(parents=True)
         (launch / "command").write_text(render_command(
             ["claude", "--session-id", sid], "session start", str(directory),
-            launch_command=line, launch_dir=str(directory)))
+            launch_command=line, launch_dir=str(directory)), encoding="utf-8")
 
     def stubs(self) -> list[dict]:
-        return [json.loads(p.read_text()) for p in self.ctl.glob("stub-*.json")]
+        return [json.loads(p.read_text(encoding="utf-8")) for p in self.ctl.glob("stub-*.json")]
 
 
 @pytest.fixture
@@ -295,7 +295,7 @@ def test_i_go_respawns_the_own_pane_with_the_records_line(hand, tmp_path):
     # the pane line: placement stripped, the words moved to a new 0600 file
     assert stub["argv"] == ["start", "--first-message-file", str(message),
                             "--first-message-file-over", "0", "reviewer"]
-    assert message.read_text() == "check the ZEBRA"
+    assert message.read_text(encoding="utf-8") == "check the ZEBRA"
     assert stat.S_IMODE(message.stat().st_mode) == 0o600
     assert os.path.realpath(stub["cwd"]) == work, "it runs in launch_dir"
     # the hand-off: the respawned seat would record the line as entered
@@ -311,7 +311,7 @@ def test_i_go_respawns_the_own_pane_with_the_records_line(hand, tmp_path):
                      "remain-on-exit").stdout.strip() == "failed"
     # the log line came BEFORE the kill, and names no word either
     assert wait_for(lambda: not alive(seat["pid"]), 10), "the old seat was killed"
-    text = log().read_text()
+    text = log().read_text(encoding="utf-8")
     assert text.count("\n") == 1 and f"{hand.socket}:{pane}" in text
     assert "ZEBRA" not in text
     assert log().stat().st_mtime_ns <= stub["t_ns"]
@@ -408,7 +408,7 @@ class Real(Server):
         message_stub(Path(walled_bin()))
         super().__init__(tmp, env, linger)
         (self.bin / "claude").write_text(f"#!{sys.executable}\n"
-                                         + self.seat_script.read_text())
+                                         + self.seat_script.read_text(encoding="utf-8"), encoding="utf-8")
         (self.bin / "claude").chmod(0o755)
 
     def launch(self, line: str) -> tuple[str, dict]:
@@ -419,7 +419,7 @@ class Real(Server):
     def launch_command(self, sid: str) -> str:
         path = settings.session_dir(sid, self.env) / "launch" / "command"
         assert wait_for(path.exists), f"no launch record for {sid}"
-        return parse_command(path.read_text())["launch_command"]
+        return parse_command(path.read_text(encoding="utf-8"))["launch_command"]
 
 
 MATERIALISED = re.compile(r"materialised at (\S+) \(")
@@ -433,7 +433,7 @@ def said(seat: dict) -> str:
     argv = seat["argv"]
     message = argv[argv.index("--") + 1] if "--" in argv[:-1] else ""
     pointer = MATERIALISED.search(message)
-    return Path(pointer.group(1)).read_text() if pointer else message
+    return Path(pointer.group(1)).read_text(encoding="utf-8") if pointer else message
 
 
 def test_vi_end_to_end_the_entered_line_survives_two_respawns(tmp_path):
@@ -462,7 +462,7 @@ def test_vi_end_to_end_the_entered_line_survives_two_respawns(tmp_path):
     assert real.launch_command(third["sid"]) == entered
     assert said(third).startswith("review the ZEBRA")
     lines = (settings.log_dir(settings.PACKAGES["session"], real.env)
-             / respawn.LOG_FILE).read_text().splitlines()
+             / respawn.LOG_FILE).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2 and all(f"{real.socket}:{pane}" in line for line in lines)
 
 
@@ -479,7 +479,7 @@ def test_vii_a_held_default_seat_respawns_and_keeps_the_seat(tmp_path):
     claim = Path(real.env["SESSION_STATE_DIR"]) / "holders" / f"{word}.json"
     pane, first = real.launch("session start")
     assert first["argv"][first["argv"].index("--agent") + 1] == word, "it took the seat"
-    assert json.loads(claim.read_text())["pid"] == first["pid"]
+    assert json.loads(claim.read_text(encoding="utf-8"))["pid"] == first["pid"]
 
     real.trigger(first["sid"], "--go")
     second = real.new_seat({first["sid"]})
@@ -487,13 +487,13 @@ def test_vii_a_held_default_seat_respawns_and_keeps_the_seat(tmp_path):
     assert hup, "the old seat got SIGHUP"
     exited = wait_for(lambda: (real.ctl / f"exit-{first['sid']}.json").exists(), 15)
     assert exited
-    gone_at = json.loads((real.ctl / f"exit-{first['sid']}.json").read_text())["t_ns"]
+    gone_at = json.loads((real.ctl / f"exit-{first['sid']}.json").read_text(encoding="utf-8"))["t_ns"]
     assert gone_at > second["t_ns"], "the old holder was alive while the new one launched"
     assert "--agent" in second["argv"], ("the respawn was started plain: "
                                          + real.tmux("capture-pane", "-p", "-t", pane).stdout
-                                         + claim.read_text())
+                                         + claim.read_text(encoding="utf-8"))
     assert second["argv"][second["argv"].index("--agent") + 1] == word
-    assert json.loads(claim.read_text())["pid"] == second["pid"]
+    assert json.loads(claim.read_text(encoding="utf-8"))["pid"] == second["pid"]
     assert real.launch_command(second["sid"]) == "session start"
     assert real.fact(pane, "#{pane_dead}") == "0"
 

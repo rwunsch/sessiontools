@@ -64,7 +64,7 @@ def hermetic(tmp_path, **extra) -> dict:
 
 
 def inherited(record) -> str:
-    return (record / "env-agent").read_text()
+    return (record / "env-agent").read_text(encoding="utf-8")
 
 
 # ---------- the one definition ------------------------------------------------------

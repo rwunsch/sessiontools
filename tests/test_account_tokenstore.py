@@ -173,24 +173,24 @@ class Passage:
         self.store = home / "scratch-passage" / "store"
         self.store.mkdir(parents=True)
         self.identities = home / "scratch-passage" / "identities"
-        self.identities.write_text("AGE-SECRET-KEY-1TEST\n")
+        self.identities.write_text("AGE-SECRET-KEY-1TEST\n", encoding="utf-8")
         self.log = stub_dir.parent / "passage-calls"
         self.modes = stub_dir.parent / "passage-mode"
         self.pidfile = stub_dir.parent / "passage-child-pid"
-        self.log.write_text("")
+        self.log.write_text("", encoding="utf-8")
         stub = stub_dir / "passage"
         stub.write_text(PASSAGE_STUB % {"log": self.log, "modes": self.modes,
-                                        "pidfile": self.pidfile})
+                                        "pidfile": self.pidfile}, encoding="utf-8")
         stub.chmod(0o755)
         monkeypatch.setenv("PASSAGE_DIR", str(self.store))
         monkeypatch.setenv("PASSAGE_IDENTITIES_FILE", str(self.identities))
         monkeypatch.setenv("PATH", f"{stub_dir}{os.pathsep}{os.environ['PATH']}")
 
     def mode(self, mode: str) -> None:
-        self.modes.write_text(mode)
+        self.modes.write_text(mode, encoding="utf-8")
 
     def calls(self) -> list[str]:
-        return self.log.read_text().splitlines()
+        return self.log.read_text(encoding="utf-8").splitlines()
 
     def entry_file(self, entry: str = ENTRY) -> Path:
         return self.store / f"{entry}.age"
@@ -335,7 +335,7 @@ def test_exists_sees_an_entry_or_a_folder_and_decrypts_nothing(passage, argvs):
     cli = PassageCLI()
     assert not cli.exists(ENTRY)
     passage.entry_file().parent.mkdir(parents=True)
-    passage.entry_file().write_text("c2VjcmV0Cg==\n")
+    passage.entry_file().write_text("c2VjcmV0Cg==\n", encoding="utf-8")
     assert cli.exists(ENTRY)
     assert cli.exists("claude")                   # a folder
     assert not cli.exists("claude/other")
@@ -358,12 +358,12 @@ def test_insert_puts_the_token_on_stdin_and_never_on_argv(passage, argvs, capsys
 
 def test_insert_never_overwrites_an_entry_or_a_folder(passage, argvs):
     passage.entry_file().parent.mkdir(parents=True)
-    passage.entry_file().write_text("b2xkCg==\n")
+    passage.entry_file().write_text("b2xkCg==\n", encoding="utf-8")
     with pytest.raises(StoreError, match="already exists") as caught:
         PassageCLI().insert(ENTRY, synthetic_token())
     assert caught.value.code == EXIT_NOT_SAVED
     assert caught.value.entry == ENTRY and not caught.value.written
-    assert passage.entry_file().read_text() == "b2xkCg==\n"
+    assert passage.entry_file().read_text(encoding="utf-8") == "b2xkCg==\n"
     with pytest.raises(StoreError, match="already exists"):
         PassageCLI().insert("claude", synthetic_token())
     assert argvs == [] and passage.calls() == []
@@ -376,7 +376,7 @@ def test_exists_is_checked_again_just_before_the_insert(passage):
     cli = PassageCLI()
     assert not cli.exists(ENTRY)        # step 3
     passage.entry_file().parent.mkdir(parents=True)
-    passage.entry_file().write_text("b3RoZXIK\n")
+    passage.entry_file().write_text("b3RoZXIK\n", encoding="utf-8")
     seen = []
 
     def runner(argv, stdin, timeout):
@@ -385,7 +385,7 @@ def test_exists_is_checked_again_just_before_the_insert(passage):
 
     with pytest.raises(StoreError, match="already exists"):
         PassageCLI(runner=runner).insert(ENTRY, synthetic_token())
-    assert seen == [] and passage.entry_file().read_text() == "b3RoZXIK\n"
+    assert seen == [] and passage.entry_file().read_text(encoding="utf-8") == "b3RoZXIK\n"
 
 
 def test_the_runner_gets_the_token_on_stdin_only():
@@ -467,7 +467,7 @@ def test_a_hung_insert_is_ended_with_its_group_and_its_entry_left_for_the_read_b
         PassageCLI(timeout=READY_TIMEOUT).insert(ENTRY, token)
     assert time.monotonic() - started < READY_TIMEOUT + 10
     assert caught.value.code == EXIT_NOT_SAVED and caught.value.written
-    child = int(passage.pidfile.read_text())
+    child = int(passage.pidfile.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 5
     while not _dead(child) and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -537,7 +537,7 @@ def test_reading_a_missing_entry_runs_nothing(passage):
 
 def test_the_default_runner_feeds_stdin_and_captures(tmp_path):
     script = tmp_path / "echo-stdin"
-    script.write_text("#!/bin/sh\ncat\necho err >&2\nexit 3\n")
+    script.write_text("#!/bin/sh\ncat\necho err >&2\nexit 3\n", encoding="utf-8")
     script.chmod(0o755)
     done = ts.run_in_own_group([str(script)], b"hello\n", 10)
     assert (done.returncode, done.stdout, done.stderr) == (3, b"hello\n", b"err\n")
@@ -548,13 +548,13 @@ def test_the_default_runner_ends_the_whole_group_at_the_timeout(tmp_path):
     script = tmp_path / "hang"
     # ready first: the child's pid is published (atomically) before anything else
     script.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {pidfile}.tmp && "
-                      f"mv {pidfile}.tmp {pidfile}\necho partial >&2\nwait\n")
+                      f"mv {pidfile}.tmp {pidfile}\necho partial >&2\nwait\n", encoding="utf-8")
     script.chmod(0o755)
     with pytest.raises(subprocess.TimeoutExpired) as caught:
         ts.run_in_own_group([str(script)], b"", READY_TIMEOUT)
     assert caught.value.stderr is None and caught.value.output is None
     assert pidfile.exists(), "the script never signalled ready within the timeout"
-    child = int(pidfile.read_text())
+    child = int(pidfile.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 5
     while not _dead(child) and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -566,7 +566,7 @@ def test_a_child_that_ignores_sigterm_is_killed(tmp_path):
     script = tmp_path / "stubborn"
     # ready only AFTER the trap is set, so the TERM cannot land before it
     script.write_text(f"#!/bin/sh\ntrap '' TERM\necho $$ > {ready}.tmp && "
-                      f"mv {ready}.tmp {ready}\nwhile :; do sleep 0.1; done\n")
+                      f"mv {ready}.tmp {ready}\nwhile :; do sleep 0.1; done\n", encoding="utf-8")
     script.chmod(0o755)
     started = time.monotonic()
     with pytest.raises(subprocess.TimeoutExpired):
@@ -575,7 +575,7 @@ def test_a_child_that_ignores_sigterm_is_killed(tmp_path):
     # a script that ignored TERM can only have ended by KILL: if it never
     # got as far as the trap, the TERM alone ended it and this proved nothing
     assert ready.exists(), "the script never set its trap within the timeout"
-    shell = int(ready.read_text())
+    shell = int(ready.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 5
     while not _dead(shell) and time.monotonic() < deadline:
         time.sleep(0.05)

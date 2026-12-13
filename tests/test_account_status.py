@@ -116,7 +116,7 @@ class World:
                 ("c", "carol@example.com", ["pass:anthropic/carol@example.com"], True),
                 ("p", "peggy@example.com", ["pass:anthropic/peggy@example.com"], False)):
             path = self.tokens_dir / name
-            path.write_text(self.tokens[name] + "\n")
+            path.write_text(self.tokens[name] + "\n", encoding="utf-8")
             path.chmod(0o600)
             sources = [f"file:{path}", *extra] if name != "p" else extra
             registry.add(reg.make_account(
@@ -135,12 +135,12 @@ class World:
         return reg.accounts_dir(self.home)
 
     def config(self, **data) -> None:
-        (self.cfg / st.CONFIG_NAME).write_text(json.dumps(data))
+        (self.cfg / st.CONFIG_NAME).write_text(json.dumps(data), encoding="utf-8")
 
     def ledger(self, *rows: object) -> None:
         path = self.cfg / st.LEDGER_NAME
         lines = [row if isinstance(row, str) else json.dumps(row) for row in rows]
-        path.write_text("".join(line + "\n" for line in lines))
+        path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
         path.chmod(0o600)
 
     def fetch(self, url: str) -> str:
@@ -689,10 +689,10 @@ def test_a_little_exporter_clock_jitter_reads_as_zero_seconds_old(tmp_path, caps
 ])
 def test_a_bad_config_is_exit_5_and_left_alone(world, body, why, capsys):
     path = world.cfg / st.CONFIG_NAME
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8")
     assert world.status() == 5
     assert why in world.err.getvalue()
-    assert path.read_text() == body
+    assert path.read_text(encoding="utf-8") == body
     assert world.keychain.reads == 0 and world.urls == []
     assert world.list() == 5
     world.assert_no_leak(capsys)
@@ -839,7 +839,7 @@ def on_file(world: World, holder: str = "c", mode: int = 0o600) -> Path:
     `account.token_file` in a `session` host layer. The Keychain is a fake
     with no item: the file route must never read it."""
     path = world.tokens_dir / "host-oauth"
-    path.write_text(world.tokens[holder] + "\n")
+    path.write_text(world.tokens[holder] + "\n", encoding="utf-8")
     path.chmod(mode)
     write_session_settings(world.home, {"account": {"token_file": str(path)}})
     world.keychain = kc.FakeKeychain(None)
@@ -898,7 +898,7 @@ def test_a_refused_token_file_is_reported_not_fatal(world, case, capsys):
     if case == "missing":
         path.unlink()
     elif case == "two-lines":
-        path.write_text(world.tokens["c"] + "\n" + world.tokens["a"] + "\n")
+        path.write_text(world.tokens["c"] + "\n" + world.tokens["a"] + "\n", encoding="utf-8")
     elif case == "relative":
         write_session_settings(world.home, {"account": {"token_file": "relative/oauth"}})
     assert world.status() == 0
@@ -1075,7 +1075,7 @@ def test_a_refused_token_file_with_no_env_token_is_still_not_on_the_file(world, 
     if case == "missing":
         path.unlink()
     elif case == "two-lines":
-        path.write_text(world.tokens["c"] + "\n" + world.tokens["a"] + "\n")
+        path.write_text(world.tokens["c"] + "\n" + world.tokens["a"] + "\n", encoding="utf-8")
     elif case == "relative":
         write_session_settings(world.home, {"account": {"token_file": "relative/oauth"}})
     world.env = {}
@@ -1158,14 +1158,14 @@ DOCS_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _flat(path: Path) -> str:
-    return " ".join(path.read_text().split())
+    return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def test_the_account_doc_example_plan_carries_the_session_start_notice():
     """docs/account.md's token-file plan block is the code's line, verbatim."""
     from sessiontools.account import use as u
 
-    lines = (DOCS_ROOT / "docs" / "account.md").read_text().splitlines()
+    lines = (DOCS_ROOT / "docs" / "account.md").read_text(encoding="utf-8").splitlines()
     assert u.START_NOTICE in lines
     assert "The `seats:`, `session start:` and `this seat` lines are printed again" in \
         _flat(DOCS_ROOT / "docs" / "account.md")

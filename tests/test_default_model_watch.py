@@ -70,12 +70,12 @@ def pin(home: Path, value) -> Path:
 
 def put(claude: Path, text: str) -> Path:
     p = claude / "settings.json"
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
 def model_of(path: Path):
-    return json.loads(path.read_text())["model"]
+    return json.loads(path.read_text(encoding="utf-8"))["model"]
 
 
 class Lines:
@@ -118,7 +118,7 @@ def test_watched_paths_are_settings_json_and_the_session_host_settings(home, cla
 def test_a_symlinked_settings_json_watches_its_target_too(home, claude, tmp_path):
     target = tmp_path / "dotfiles" / "settings.json"
     target.parent.mkdir()
-    target.write_text(SAMPLE)
+    target.write_text(SAMPLE, encoding="utf-8")
     (claude / "settings.json").symlink_to(target)
     paths = dmw.watched_paths()
     assert paths[:2] == (claude / "settings.json", target)
@@ -182,7 +182,7 @@ def test_watch_a_refused_pin_is_exit_3_and_polls_nothing(home, claude, value):
     assert got == dmw.Watched(3, 0, 0)
     assert lines.said == [] and len(lines.warned) == 1
     assert "nothing watched, nothing written" in lines.warned[0]
-    assert p.read_text() == SAMPLE
+    assert p.read_text(encoding="utf-8") == SAMPLE
     assert not dm.state_dir().exists()
 
 
@@ -224,27 +224,27 @@ def test_a_rewrite_between_ticks_is_put_back_on_the_next_tick(home, claude):
     p = put(claude, SAMPLE.replace('"sonnet"', '"opus"'))
     rewritten = SAMPLE.replace('"sonnet"', '"claude-sonnet-4-5"')
     lines = Lines()
-    got = run_watch(lines, steps=[lambda: p.write_text(rewritten), None, None])
+    got = run_watch(lines, steps=[lambda: p.write_text(rewritten, encoding="utf-8"), None, None])
     # tick 1 sees the rewrite and puts it back; tick 2 sees our own write
     # and finds it in sync; tick 3 sees nothing.
     assert got == dmw.Watched(0, 3, 3)
-    assert p.read_text() == SAMPLE.replace('"sonnet"', '"opus"')
+    assert p.read_text(encoding="utf-8") == SAMPLE.replace('"sonnet"', '"opus"')
     [backup] = dm.backups()
-    assert backup.read_text() == rewritten
+    assert backup.read_text(encoding="utf-8") == rewritten
     # The write is said once; the in-sync at the start is said, its echo
     # after our own write is not.
     assert lines.said == [f'default-model: model is "opus" in {p}: in sync',
                           (f'default-model: model "claude-sonnet-4-5" -> "opus" in {p} '
                            f'(backup {backup})')]
-    log = (dm.state_dir() / "log.jsonl").read_text().splitlines()
+    log = (dm.state_dir() / "log.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(log) == 1 and json.loads(log[0])["before"] == "claude-sonnet-4-5"
 
 
 def test_a_deleted_model_key_is_inserted_on_the_next_tick(home, claude):
     pin(home, "opus")
     p = put(claude, '{\n  "model": "opus",\n  "theme": "dark"\n}\n')
-    run_watch(Lines(), steps=[lambda: p.write_text('{\n  "theme": "dark"\n}\n'), None])
-    assert p.read_text() == '{\n  "model": "opus",\n  "theme": "dark"\n}\n'
+    run_watch(Lines(), steps=[lambda: p.write_text('{\n  "theme": "dark"\n}\n', encoding="utf-8"), None])
+    assert p.read_text(encoding="utf-8") == '{\n  "model": "opus",\n  "theme": "dark"\n}\n'
 
 
 def test_setting_the_pin_takes_effect_without_a_settings_json_change(home, claude):
@@ -274,8 +274,8 @@ def test_clearing_the_pin_while_watching_stops_the_writes(home, claude):
     p = put(claude, SAMPLE)
 
     def clear_and_rewrite():
-        f.write_text("{}")
-        p.write_text(SAMPLE.replace('"sonnet"', '"fable"'))
+        f.write_text("{}", encoding="utf-8")
+        p.write_text(SAMPLE.replace('"sonnet"', '"fable"'), encoding="utf-8")
 
     lines = Lines()
     got = run_watch(lines, steps=[clear_and_rewrite, None])
@@ -290,8 +290,8 @@ def test_a_bad_pin_while_watching_is_said_and_never_acted_on(home, claude):
     p = put(claude, SAMPLE)
 
     def to_fable():
-        f.write_text(json.dumps({"model": {"default": "fable"}}))
-        p.write_text(SAMPLE.replace('"sonnet"', '"haiku"'))
+        f.write_text(json.dumps({"model": {"default": "fable"}}), encoding="utf-8")
+        p.write_text(SAMPLE.replace('"sonnet"', '"haiku"'), encoding="utf-8")
 
     lines = Lines()
     got = run_watch(lines, steps=[to_fable])
@@ -315,8 +315,8 @@ def test_a_pass_that_raises_does_not_stop_the_watcher(home, claude, monkeypatch)
     monkeypatch.setattr(dm, "enforce", flaky)
     lines = Lines()
     rewrite = SAMPLE.replace('"sonnet"', '"claude-sonnet-4-5"')
-    got = run_watch(lines, steps=[lambda: p.write_text(rewrite),
-                                  lambda: p.write_text(SAMPLE)])
+    got = run_watch(lines, steps=[lambda: p.write_text(rewrite, encoding="utf-8"),
+                                  lambda: p.write_text(SAMPLE, encoding="utf-8")])
     assert got == dmw.Watched(0, 2, 3)
     assert any("the pass failed" in w and "boom" in w for w in lines.warned)
     assert model_of(p) == "opus"
@@ -587,5 +587,5 @@ def test_the_awk_line_in_help_splits_the_systemd_stream(home, claude, tmp_path, 
                    input=text, text=True, check=True)
     assert sorted(p.name for p in out.iterdir()) == sorted(
         [dmw.SYSTEMD_PATH_UNIT, dmw.SYSTEMD_SERVICE_UNIT])
-    assert "ExecStart=" in (out / dmw.SYSTEMD_SERVICE_UNIT).read_text()
+    assert "ExecStart=" in (out / dmw.SYSTEMD_SERVICE_UNIT).read_text(encoding="utf-8")
     assert default_model_cli.EPILOG.count('/^# file: /{f = d "/" $3} {print > f}') == 1

@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo
 from conftest import ANCHOR_SUMMER
 from settings_support import write_session_settings
 from test_account_use import (  # noqa: F401 - the autouse guard is imported to apply here
@@ -99,7 +100,7 @@ def fence(monkeypatch, tmp_path_factory):
 
 def test_the_fence_refuses_a_path_outside_the_test(fence):
     outside = os.path.join(os.sep, "fence-probe-not-a-file")
-    for attempt in (lambda: open(outside),  # noqa: SIM115 - the fence refuses; nothing opens
+    for attempt in (lambda: open(outside, encoding="utf-8"),  # noqa: SIM115 - the fence refuses; nothing opens
                     lambda: Path(outside).read_bytes(),
                     lambda: os.open(outside, os.O_RDONLY),
                     lambda: os.replace(outside, outside + ".2")):
@@ -131,7 +132,7 @@ class FileWorld:
         for name, email, token in (("a", "a@example.com", self.old),
                                    ("b", "b@example.com", self.token)):
             path = sources / name
-            path.write_text(token + "\n")
+            path.write_text(token + "\n", encoding="utf-8")
             path.chmod(0o600)
             registry.add(reg.make_account(name, email, [f"file:{path}"],
                                           reg.fingerprint(token)))
@@ -145,7 +146,7 @@ class FileWorld:
             store.mkdir(mode=0o700)
             self.target = store / "oauth-real"
             self.path.symlink_to(self.target)
-        self.target.write_text(self.old + "\n")
+        self.target.write_text(self.old + "\n", encoding="utf-8")
         self.target.chmod(0o600)
         self.blob = self.target.read_bytes()
         self.ino = os.stat(self.target).st_ino
@@ -212,7 +213,7 @@ def assert_no_leak(world: FileWorld, capsys) -> None:
     captured = capsys.readouterr()
     texts = {"out": world.out.getvalue(), "err": world.err.getvalue(),
              "captured out": captured.out, "captured err": captured.err,
-             "ledger": world.ledger.read_text() if world.ledger.exists() else ""}
+             "ledger": world.ledger.read_text(encoding="utf-8") if world.ledger.exists() else ""}
     fps = {reg.fingerprint(world.old): "a", reg.fingerprint(world.token): "b"}
     for where, text in texts.items():
         for token in (world.old, world.token):
@@ -254,12 +255,12 @@ def test_a_set_but_unusable_token_file_exits_5_before_anything(world, case, caps
     elif case == "not-private":
         world.target.chmod(0o644)
     elif case == "two-lines":
-        world.target.write_text(world.old + "\nsecond\n")
+        world.target.write_text(world.old + "\nsecond\n", encoding="utf-8")
     elif case == "relative":
         write_session_settings(world.home, {"account": {"token_file": "relative/oauth"}})
     elif case == "fifo":
         world.target.unlink()
-        os.mkfifo(world.target, 0o600)
+        mkfifo(world.target, 0o600)
     assert world.run() == 5
     message = world.err.getvalue()
     assert "session account use:" in message
@@ -328,7 +329,7 @@ def test_a_missing_witness_is_reported_after_the_plan_with_nothing_written(world
 
 
 def test_already_on_the_target_is_exit_0_with_nothing_written(world, capsys):
-    world.target.write_text(world.token + "\n")
+    world.target.write_text(world.token + "\n", encoding="utf-8")
     world.blob, world.ino = world.target.read_bytes(), os.stat(world.target).st_ino
     assert world.run() == 0
     assert "already on b (b@example.com); nothing written" in world.out.getvalue()
@@ -357,7 +358,7 @@ def test_the_swap_backs_up_stages_commits_verifies_and_ledgers(world, capsys):
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     assert stat.S_IMODE(backup.parent.stat().st_mode) == 0o700
     # the ledger row, with its route
-    [line] = world.ledger.read_text().splitlines()
+    [line] = world.ledger.read_text(encoding="utf-8").splitlines()
     assert json.loads(line) == {"at": "2030-12-08T12:34:56+00:00", "from": "a", "to": "b",
                                 "by": "session:test-sid", "witness": "wit",
                                 "backup": str(backup), "route": "token-file"}
@@ -378,7 +379,7 @@ def test_a_second_swap_in_the_same_second_gets_its_own_backup(world, capsys):
     assert [p.name for p in world.backups()] == ["20301208T123456Z-2.token",
                                                  "20301208T123456Z.token"]
     assert world.target.read_bytes() == world.blob
-    assert [json.loads(row)["route"] for row in world.ledger.read_text().splitlines()] \
+    assert [json.loads(row)["route"] for row in world.ledger.read_text(encoding="utf-8").splitlines()] \
         == ["token-file", "token-file"]
     assert_no_leak(world, capsys)
 
@@ -559,7 +560,7 @@ def test_the_restart_report_helpers_name_seats_and_never_a_token():
 
 def test_the_token_file_plan_says_the_display_profile_is_not_changed(world, capsys):
     (world.home / ".claude.json").write_text(json.dumps(
-        {"oauthAccount": {"emailAddress": "ai@example.com", "organizationName": "org-NOT-SHOWN"}}))
+        {"oauthAccount": {"emailAddress": "ai@example.com", "organizationName": "org-NOT-SHOWN"}}), encoding="utf-8")
     before = (world.home / ".claude.json").read_bytes()
     assert world.run(yes=False) == 3
     lines = world.out.getvalue().splitlines()

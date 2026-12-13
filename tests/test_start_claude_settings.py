@@ -307,7 +307,7 @@ def test_a_live_launch_writes_the_file_and_never_the_user_file(tmp_path):
     argv = recorded_argv(record)
     path = Path(settings_door(argv))
     assert path.parent.name == "launch"
-    assert json.loads(path.read_text()) == {"effortLevel": "fake-e", "model": "fake-host",
+    assert json.loads(path.read_text(encoding="utf-8")) == {"effortLevel": "fake-e", "model": "fake-host",
                                             **TUI}
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert not (home / ".claude").exists()

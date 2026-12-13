@@ -167,7 +167,7 @@ def run_marker(tmp_path, front_matter):
                                        extra_env={LAUNCH_INFO_ENV: PARENT_MARKER},
                                        stub_body=MARKER_VENDOR_STUB)
     assert result.returncode == 0, result.stderr
-    return ((record / "env-marker").read_text(), (record / "env-sid").read_text())
+    return ((record / "env-marker").read_text(encoding="utf-8"), (record / "env-sid").read_text(encoding="utf-8"))
 
 
 def test_the_agent_holds_its_own_id_as_the_marker_never_the_parents(tmp_path):

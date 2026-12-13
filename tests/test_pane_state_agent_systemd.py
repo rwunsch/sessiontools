@@ -25,7 +25,7 @@ CHANGING = {"daemon-reload", "enable", "disable", "start", "stop", "restart"}
 
 def executable(path: Path, body: str = "#!/bin/sh\nexit 0\n") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body)
+    path.write_text(body, encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -67,7 +67,7 @@ def verbs(fake) -> list[str]:
 def take_lock(pid: int) -> None:
     path = pane_state.lock_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"pid {pid} on testhost since 2030-12-08T12:34:56Z\n")
+    path.write_text(f"pid {pid} on testhost since 2030-12-08T12:34:56Z\n", encoding="utf-8")
 
 
 def running(fake, pid: int = 4242) -> None:
@@ -80,7 +80,7 @@ def test_status_reads_systemd_and_never_launchctl(sd, capsys):
     running(sd)
     take_lock(4242)
     unit_path().parent.mkdir(parents=True)
-    unit_path().write_text("[Service]\nExecStart=/x/bin/session pane-state watch\n")
+    unit_path().write_text("[Service]\nExecStart=/x/bin/session pane-state watch\n", encoding="utf-8")
     rc, out, err = run(["status"], capsys)
     assert rc == 0, out + err
     assert f"unit   {unit_path()} (present)" in out
@@ -126,7 +126,7 @@ def test_on_installs_the_unit_restarts_it_and_proves_the_job_holds_the_lock(sd, 
     take_lock(4242)
     rc, out, err = run(["on"], capsys)
     assert rc == 0, out + err
-    text = unit_path().read_text()
+    text = unit_path().read_text(encoding="utf-8")
     assert f"ExecStart={agent.session_bin()} pane-state watch" in text
     assert "Restart=always" in text and f"RestartSec={agent.THROTTLE}" in text
     assert f"StandardOutput=append:{agent.log_path()}" in text
@@ -149,7 +149,7 @@ def test_on_writes_a_service_file_without_the_aqua_note(sd, capsys):
     take_lock(4242)
     rc, _, _ = run(["on"], capsys)
     assert rc == 0
-    rec = json.loads((settings.services_dir() / "pane-state.json").read_text())
+    rec = json.loads((settings.services_dir() / "pane-state.json").read_text(encoding="utf-8"))
     assert rec["label"] == agent.LABEL and rec["enabled"] is True
     assert "note" not in rec
     assert service_file.check(rec) == []
@@ -205,14 +205,14 @@ def test_on_skips_the_launchd_retire(sd, capsys):
 def test_off_disables_removes_the_unit_and_writes_the_file_disabled(sd, capsys):
     running(sd)
     unit_path().parent.mkdir(parents=True)
-    unit_path().write_text("[Service]\n")
+    unit_path().write_text("[Service]\n", encoding="utf-8")
     rc, out, err = run(["off"], capsys)
     assert rc == 0, out + err
     assert not unit_path().exists()
     assert [c for c in sd.calls() if c[1] in CHANGING] == [
         ["--user", "disable", "--now", UNIT], ["--user", "daemon-reload"]]
     assert f"off    {agent.LABEL} (stopped); unit removed: {unit_path()}" in out
-    rec = json.loads((settings.services_dir() / "pane-state.json").read_text())
+    rec = json.loads((settings.services_dir() / "pane-state.json").read_text(encoding="utf-8"))
     assert rec["enabled"] is False
     assert "launchctl" not in out + err and "retire" not in out
 
@@ -226,7 +226,7 @@ def test_off_when_not_loaded_says_so(sd, capsys):
 def test_off_dry_run_changes_nothing(sd, capsys):
     running(sd)
     unit_path().parent.mkdir(parents=True)
-    unit_path().write_text("[Service]\n")
+    unit_path().write_text("[Service]\n", encoding="utf-8")
     rc, out, _ = run(["off", "--dry-run"], capsys)
     assert rc == 0
     assert f"systemd would: disable --now {UNIT} (loaded)" in out

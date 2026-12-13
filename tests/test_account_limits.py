@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo
 from conftest import ANCHOR
 from settings_support import host
 from test_account_status import (  # noqa: F401 - the autouse walls
@@ -64,7 +65,7 @@ class Gauge:
         self.path.parent.mkdir()
 
     def write(self, data) -> Path:
-        self.path.write_text(data if isinstance(data, str) else json.dumps(data))
+        self.path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
         self.path.chmod(0o600)
         return self.path
 
@@ -74,7 +75,7 @@ class Gauge:
         target = folder / name
         target.parent.mkdir(parents=True, exist_ok=True)
         value = str(self.path) if value is None else value
-        target.write_text(json.dumps({"account": {"limits_file": value}}))
+        target.write_text(json.dumps({"account": {"limits_file": value}}), encoding="utf-8")
         return target
 
     def status(self, **overrides) -> int:
@@ -124,7 +125,7 @@ def test_unset_is_todays_text_and_json_adds_only_the_reason(down, capsys):
 def test_unset_with_other_session_settings_is_todays_output(down, capsys):
     folder = host(down.world.home, "session")
     folder.mkdir(parents=True)
-    (folder / "session.json").write_text(json.dumps({"account": {"passage_prefix": "x/y"}}))
+    (folder / "session.json").write_text(json.dumps({"account": {"passage_prefix": "x/y"}}), encoding="utf-8")
     assert down.line() == f"usage: unavailable ({NO_EXPORTER})"
     down.world.assert_no_leak(capsys)
 
@@ -343,6 +344,8 @@ def no_hang():
     def hung(signum, frame):
         raise AssertionError("blocked: status waited on the limits file")
 
+    if not hasattr(signal, "SIGALRM"):
+        pytest.skip("needs SIGALRM: Windows has no alarm signal to time-box a blocked call")
     old = signal.signal(signal.SIGALRM, hung)
     signal.alarm(5)
     yield
@@ -351,7 +354,7 @@ def no_hang():
 
 
 def test_a_fifo_at_the_path_is_refused_not_waited_on(down, no_hang, capsys):
-    os.mkfifo(down.path)                        # no writer: a blocking open would hang
+    mkfifo(down.path)                        # no writer: a blocking open would hang
     down.setting()
     _unusable(down, f"{down.path} could not be read (not a regular file)", capsys,
               scan=False)
@@ -366,13 +369,13 @@ def _open_fds() -> int:
 def test_read_limits_closes_its_fd_on_every_path(tmp_path, no_hang):
     """Read, not a regular file, too big, not JSON, missing: no fd is left."""
     good = tmp_path / "good.json"
-    good.write_text(json.dumps(gauge()))
+    good.write_text(json.dumps(gauge()), encoding="utf-8")
     big = tmp_path / "big.json"
-    big.write_text("x" * (lm.MAX_BYTES + 1))
+    big.write_text("x" * (lm.MAX_BYTES + 1), encoding="utf-8")
     bad = tmp_path / "bad.json"
-    bad.write_text("{not json")
+    bad.write_text("{not json", encoding="utf-8")
     fifo = tmp_path / "fifo"
-    os.mkfifo(fifo)
+    mkfifo(fifo)
     folder = tmp_path / "folder"
     folder.mkdir()
     before = _open_fds()
@@ -462,7 +465,7 @@ def test_a_token_shaped_setting_is_never_quoted(down, capsys):
 def test_a_settings_layer_the_reader_refuses_is_reported_exit_0(down, capsys):
     folder = host(down.world.home, "session")
     folder.mkdir(parents=True)
-    (folder / "session.json").write_text("{not json")
+    (folder / "session.json").write_text("{not json", encoding="utf-8")
     assert down.line().startswith(
         f"usage: unavailable ({NO_EXPORTER}; limits file: settings: ")
     assert down.json()["usage"] is None
@@ -497,7 +500,7 @@ def test_the_setting_reader_alone(tmp_path):
     assert lm.limits_setting({}, tmp_path) is None
     folder = host(tmp_path, "session")
     folder.mkdir(parents=True)
-    (folder / "session.json").write_text(json.dumps({"account": {"limits_file": "~/x.json"}}))
+    (folder / "session.json").write_text(json.dumps({"account": {"limits_file": "~/x.json"}}), encoding="utf-8")
     assert lm.limits_setting({"HOME": str(tmp_path)}) == tmp_path / "x.json"
     assert lm.limits_setting({}, tmp_path) == tmp_path / "x.json"
 
@@ -575,7 +578,7 @@ def test_age_text(seconds, said):
 def test_read_limits_never_raises_and_names_no_content(tmp_path):
     path = tmp_path / "l.json"
     secret = synthetic_token()
-    path.write_text(json.dumps({"five_hour": {"used_percentage": secret}, "written_at": NOW}))
+    path.write_text(json.dumps({"five_hour": {"used_percentage": secret}, "written_at": NOW}), encoding="utf-8")
     usage = lm.read_limits(path, NOW)
     assert usage.unavailable is not None and secret not in usage.unavailable
 

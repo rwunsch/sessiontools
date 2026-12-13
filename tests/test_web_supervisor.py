@@ -175,8 +175,8 @@ def test_the_rooms_output_goes_to_its_log(place, started):
                          "{socket}"))
     s = _start(started, place, room)
     log = place["log"] / "talk.log"
-    assert wait_for(lambda: log.exists() and "hello from talk" in log.read_text())
-    assert str(s.socket("talk")) in log.read_text()
+    assert wait_for(lambda: log.exists() and "hello from talk" in log.read_text(encoding="utf-8"))
+    assert str(s.socket("talk")) in log.read_text(encoding="utf-8")
 
 
 # --- crashed ---------------------------------------------------------------------------
@@ -213,7 +213,7 @@ def test_a_room_that_cannot_be_started_is_restarting_and_the_others_run(place, s
     info = s.info("gone")
     assert info["state"] == "restarting" and info["starts"] == 0
     assert "could not start" in info["error"]
-    assert "could not start" in (place["log"] / "gone.log").read_text()
+    assert "could not start" in (place["log"] / "gone.log").read_text(encoding="utf-8")
     assert wait_for(lambda: s.info("gone")["delay"] == FAST["backoff_max"])  # retried, backing off
     assert s._thread is not None and s._thread.is_alive()
 
@@ -270,8 +270,8 @@ def test_the_backoff_doubles_to_its_cap_and_resets_after_a_stable_run(place, mon
 def test_stop_takes_the_rooms_whole_group_its_children_too(place, started):
     marker = place["tmp"] / "kid.pid"
     s = _start(started, place, _room(place, "child", str(marker)))
-    assert wait_for(lambda: s.state("talk") == "up" and marker.exists() and marker.read_text())
-    kid = int(marker.read_text())
+    assert wait_for(lambda: s.state("talk") == "up" and marker.exists() and marker.read_text(encoding="utf-8"))
+    kid = int(marker.read_text(encoding="utf-8"))
     room = s.info("talk")["pid"]
     assert alive(kid) and os.getpgid(kid) == room
     s.stop()

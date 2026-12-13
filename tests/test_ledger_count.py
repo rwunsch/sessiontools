@@ -264,7 +264,7 @@ def test_a_run_from_a_project_dir_writes_nothing_there(tmp_path, monkeypatch):
     proj = tmp_path / "proj"
     proj.mkdir()
     (proj / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "0"\n'
-                                         'dependencies = ["not-a-real-package-zz"]\n')
+                                         'dependencies = ["not-a-real-package-zz"]\n', encoding="utf-8")
     before = sorted(p.name for p in proj.iterdir())
     monkeypatch.chdir(proj)
     assert real_counter().count(["hello world"]) == [2]

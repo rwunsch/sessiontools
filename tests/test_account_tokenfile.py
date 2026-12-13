@@ -18,6 +18,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo, posix_modes
 from settings_support import shown, write_session_settings
 from test_account_use import (  # noqa: F401 - the autouse guard is imported to apply here
     World,
@@ -140,7 +141,7 @@ def test_a_fifo_or_a_directory_is_refused(home):
     folder = home / ".tokens"
     folder.mkdir(mode=0o700)
     fifo = folder / "oauth"
-    os.mkfifo(fifo, 0o600)
+    mkfifo(fifo, 0o600)
     setting(home, str(fifo))
     with pytest.raises(tf.TokenFileError, match="not a regular file"):
         u.host_route(home=home)
@@ -288,6 +289,7 @@ def staged_files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if tf.STAGE_INFIX in p.name)
 
 
+@posix_modes
 def test_stage_writes_0600_beside_the_target_and_leaves_the_target(home):
     old, new = synthetic_token(), synthetic_token()
     path = token_file(home, old + "\n")
@@ -360,13 +362,13 @@ def test_commit_through_a_link_keeps_the_link(home):
     assert staged.parent == target.parent
     file.commit(staged)
     assert link.is_symlink() and os.readlink(link) == str(target)
-    assert tf.TokenFile(link).read() == new and target.read_text() == new + "\n"
+    assert tf.TokenFile(link).read() == new and target.read_text(encoding="utf-8") == new + "\n"
 
 
 def test_commit_refuses_a_file_staged_elsewhere(home, tmp_path):
     path = token_file(home, synthetic_token())
     stray = tmp_path / "elsewhere"
-    stray.write_text(synthetic_token())
+    stray.write_text(synthetic_token(), encoding="utf-8")
     with pytest.raises(tf.TokenFileError, match="not beside"):
         tf.TokenFile(path).commit(stray)
     assert stray.exists()
@@ -414,7 +416,7 @@ def test_restore_line_quotes_both_paths_and_holds_no_token(tmp_path):
     folder = tmp_path / "it's here"
     folder.mkdir()
     target = folder / "oauth"
-    target.write_text("x")
+    target.write_text("x", encoding="utf-8")
     backup = tmp_path / "backups" / "20301208T123456Z.token"
     line = tf.TokenFile(target).restore_line(backup)
     assert line == f"install -m 600 {shlex.quote(str(backup))} {shlex.quote(str(target))}"

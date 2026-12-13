@@ -71,7 +71,7 @@ def host(tmp_path, monkeypatch):
                 "cwd": CWD, "version": "2.1.310"}
         if agent is not None:
             body["agent"] = agent
-        (sidecars / f"{pid}.json").write_text(json.dumps(body))
+        (sidecars / f"{pid}.json").write_text(json.dumps(body), encoding="utf-8")
 
     sidecar(HOLDER, SEAT)
     sidecar(SECOND, SEAT)             # same agent TYPE: `agent` alone cannot tell them apart
@@ -210,7 +210,7 @@ def test_a_claim_naming_another_id_names_no_one_else(host, capsys):
 
 @pytest.mark.parametrize("text", ["{not json", "[]", '{"pid": "7095"}', ""])
 def test_a_corrupt_claim_lists_as_before(host, capsys, text):
-    _claim(host, session_id=HOLDER[0], pid=HOLDER[1]).write_text(text)
+    _claim(host, session_id=HOLDER[0], pid=HOLDER[1]).write_text(text, encoding="utf-8")
     out = _list(capsys)
     assert _line(out, HOLDER[0]).split()[:3] == [HOLDER[0][:8], HOLDER[2], "-"]
 
@@ -273,10 +273,10 @@ def test_a_served_snapshot_reads_the_claim_now(host, capsys, monkeypatch):
 def _rewrite_tmux(host, pid, tmux_field):
     """Give the sidecar of PID a `tmux` field, as Claude Code writes it."""
     path = os.path.join(os.environ["SESSION_SIDECAR_DIR"], f"{pid}.json")
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         body = json.load(f)
     body["tmux"] = tmux_field
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(body, f)
 
 
@@ -304,7 +304,7 @@ def named(host):
                 "updatedAt": T0 * 1000, "startedAt": T0 * 1000, "procStart": host["start"],
                 "cwd": CWD, "version": "2.1.310", "agent": NAMED}
         path = os.path.join(os.environ["SESSION_SIDECAR_DIR"], f"{pid}.json")
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(body, f)
     fields = default_seat.claim_fields(SCOUT[0], SCOUT[1], host["table"], {},
                                        via=default_seat.VIA_DOOR)

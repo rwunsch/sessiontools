@@ -309,7 +309,7 @@ def test_annotated_tokens_are_exactly_the_launch_argv(tmp_path):
 
 def test_a_live_assembly_names_the_files_and_writes_none(tmp_path):
     md = tmp_path / "scout.md"
-    md.write_text("---\nname: scout\n---\n")
+    md.write_text("---\nname: scout\n---\n", encoding="utf-8")
     agent = Agent(name="scout", file=str(md), directory="", home="")
     identity = SessionIdentity("sid-1", str(tmp_path), False, {})
     annotated, files = build_annotated_argv(
@@ -351,7 +351,7 @@ def test_long_initial_message_goes_to_a_planned_0600_file(tmp_path):
     assert path.startswith(str(tmp_path))
     assert "0600 file" in annotated[-1][1]
     materialize(files[0])
-    assert Path(path).read_text() == text
+    assert Path(path).read_text(encoding="utf-8") == text
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 

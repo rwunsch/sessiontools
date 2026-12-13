@@ -19,6 +19,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from platform_support import mkfifo, posix_modes
 
 from sessiontools.account import registry as reg
 from sessiontools.start import secrets as start_secrets
@@ -78,7 +79,7 @@ def assert_absent(token: str, capsys, *roots: Path) -> None:
 
 def private_file(path: Path, text: str, mode: int = 0o600) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     os.chmod(path, mode)
     return path
 
@@ -135,10 +136,11 @@ def test_order_is_kept_whatever_it_is(tmp_path):
         r.add(reg.make_account(name, f"{name}@x.com", [f"pass:{name}"]))
     reg.save(r, path)
     assert reg.load(path).names() == ["p", "a", "c"]
-    on_disk = json.loads(path.read_text())
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
     assert [row["name"] for row in on_disk["accounts"]] == ["p", "a", "c"]
 
 
+@posix_modes
 def test_the_file_is_0600_and_a_new_parent_is_0700(tmp_path):
     path = tmp_path / "new" / "dir" / "accounts.json"
     reg.save(three(), path)
@@ -160,7 +162,7 @@ def test_the_file_is_0600_even_under_a_permissive_umask(tmp_path):
 def test_the_on_disk_shape_is_the_designs(tmp_path):
     path = tmp_path / "accounts.json"
     reg.save(three(), path)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     assert data["version"] == 1
     assert data["accounts"][0] == {
         "name": "a", "email": "ai@example.com",
@@ -334,7 +336,7 @@ def test_no_token_value_is_ever_stored(capsys, tmp_path, monkeypatch):
     r.add(reg.make_account(account.name, account.email, account.sources,
                            fp=reg.fingerprint(resolved.token)))
     written = reg.save(r, tmp_path / "out" / "accounts.json")
-    text = written.read_text()
+    text = written.read_text(encoding="utf-8")
     assert reg.fingerprint(token) in text
     assert "oauth-token-c@x.com" in text
     # the token file itself is the one place it lives; every OTHER file is clean
@@ -538,7 +540,7 @@ def test_resolve_names_a_backend_the_table_lacks(tmp_path):
 
 def test_nothing_here_imports_a_keychain_or_runs_a_process():
     """do-001 is the registry alone: no `security`, no subprocess."""
-    source = Path(reg.__file__).read_text()
+    source = Path(reg.__file__).read_text(encoding="utf-8")
     assert "subprocess" not in source and "security" not in source
 
 
@@ -574,7 +576,7 @@ def test_the_file_backend_checks_the_file_it_opened(tmp_path, monkeypatch):
 
 def test_the_file_backend_does_not_hang_on_a_fifo(tmp_path, monkeypatch):
     fifo = tmp_path / "fifo"
-    os.mkfifo(fifo, 0o600)
+    mkfifo(fifo, 0o600)
     monkeypatch.setattr(reg, "_private_check", lambda path: None)
     with pytest.raises(SecretError, match="not a regular file"):
         reg.file_backend(str(fifo))

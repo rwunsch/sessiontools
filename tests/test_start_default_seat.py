@@ -377,12 +377,12 @@ def test_the_body_file_is_written_0600(tmp_path):
     """A real launch with a stub vendor: the file the door names exists,
     0600, and holds the body; argv holds only its path."""
     (tmp_path / "agents").mkdir()
-    (tmp_path / "agents" / f"{SEAT}.md").write_text(f"---\ndescription: x\n---\n{SHADOW_BODY}")
+    (tmp_path / "agents" / f"{SEAT}.md").write_text(f"---\ndescription: x\n---\n{SHADOW_BODY}", encoding="utf-8")
     result, record, _work = launch_e2e(tmp_path, SEAT)
     assert result.returncode == 0, result.stderr
     argv = recorded_argv(record)
     path = Path(_after(argv, VENDORS[DEFAULT_VENDOR]["system_prompt_file_door"]))
-    assert path.read_text() == SHADOW_BODY
+    assert path.read_text(encoding="utf-8") == SHADOW_BODY
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert SHADOW_BODY.strip() not in "\0".join(argv)
 
@@ -488,8 +488,8 @@ def test_nothing_is_written_to_the_agents_folder(tmp_path, shadow):
     agents = tmp_path / "agents"
     agents.mkdir()
     if shadow:
-        (agents / f"{SEAT}.md").write_text(f"---\ndescription: x\n---\n{SHADOW_BODY}")
-    (agents / "scout.md").write_text("---\nclaude:\n  effort: high\n---\nYou are.\n")
+        (agents / f"{SEAT}.md").write_text(f"---\ndescription: x\n---\n{SHADOW_BODY}", encoding="utf-8")
+    (agents / "scout.md").write_text("---\nclaude:\n  effort: high\n---\nYou are.\n", encoding="utf-8")
     before = _tree(agents)
     result, _record, _work = launch_e2e(tmp_path, SEAT)
     assert result.returncode == 0, result.stderr

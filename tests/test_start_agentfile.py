@@ -258,7 +258,7 @@ def test_a_malformed_front_matter_is_exit_2_not_a_traceback(tmp_path, text):
     """DEVIATION from the old launcher, on purpose: it let these escape as a
     Python traceback, exit 1. The port refuses in its own words, exit 2."""
     (tmp_path / "agents").mkdir()
-    (tmp_path / "agents" / "scout.md").write_text(text)
+    (tmp_path / "agents" / "scout.md").write_text(text, encoding="utf-8")
     with pytest.raises(LaunchError) as excinfo:
         af.load(resolve_agent("scout", root=str(tmp_path / "agents")))
     assert excinfo.value.code == EXIT_USAGE

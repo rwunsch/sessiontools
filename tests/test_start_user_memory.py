@@ -247,7 +247,7 @@ def test_an_escaped_space_stays_in_the_name():
 
 def test_the_block_names_imports_and_reads_none(tmp_path):
     home = home_with(tmp_path, text="Read @extra.md and `@not-this.md`.\n")
-    (home / ".claude" / "extra.md").write_text("EXTRA-SENTINEL\n")
+    (home / ".claude" / "extra.md").write_text("EXTRA-SENTINEL\n", encoding="utf-8")
     memory = um.user_memory_block("claude", [SOURCES, ""], {"HOME": str(home)})
     assert memory.imports == ("extra.md",)
     assert "EXTRA-SENTINEL" not in um.render_user_memory(memory)
@@ -300,8 +300,8 @@ def test_the_module_never_opens_settings_json(tmp_path, monkeypatch):
     """Only the memory file is opened: a sentinel settings.json beside it is
     never read, and nothing it holds reaches the block."""
     home = home_with(tmp_path)
-    (home / ".claude" / "settings.json").write_text(SETTINGS_SENTINEL)
-    (home / ".claude" / "settings.local.json").write_text(SETTINGS_SENTINEL)
+    (home / ".claude" / "settings.json").write_text(SETTINGS_SENTINEL, encoding="utf-8")
+    (home / ".claude" / "settings.local.json").write_text(SETTINGS_SENTINEL, encoding="utf-8")
     opened: list[str] = []
 
     def spy(real):

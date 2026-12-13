@@ -18,6 +18,7 @@ import json
 import os
 
 import pytest
+from platform_support import mkfifo
 from test_ledger_support import FIXTURES, FakeCounter, materialise, records
 
 from sessiontools import ledger
@@ -77,7 +78,7 @@ def test_a_rebuild_gives_the_committed_fixtures():
 def test_the_fixtures_carry_claude_codes_own_totalLines():
     """Claude Code counts the empty segment after a final newline, so the
     fixtures say 2,527 for POLICY; the reader, not the fixture, corrects it."""
-    recs = [json.loads(line) for line in (FIXTURES / "policy-reads.jsonl").read_text().splitlines()]
+    recs = [json.loads(line) for line in (FIXTURES / "policy-reads.jsonl").read_text(encoding="utf-8").splitlines()]
     totals = {r["toolUseResult"]["file"]["totalLines"] for r in recs if "toolUseResult" in r}
     assert totals == {2527}
 
@@ -99,7 +100,7 @@ def test_the_session_id_comes_from_the_records(fx):
 def test_a_transcript_with_no_session_id_falls_back_to_its_stem(tmp_path):
     p = tmp_path / "abc123.jsonl"
     p.write_text(json.dumps({"type": "attachment", "uuid": "u1", "attachment": {
-        "type": "nested_memory", "path": "/x/CLAUDE.md", "content": {"content": "hi"}}}) + "\n")
+        "type": "nested_memory", "path": "/x/CLAUDE.md", "content": {"content": "hi"}}}) + "\n", encoding="utf-8")
     assert [it.session for it in run(p)] == ["abc123"]
 
 
@@ -271,7 +272,7 @@ def test_the_nearest_full_read_describes_each_row(tmp_path):
 
 def test_else_the_file_on_disk_now_labelled_disk(fx):
     (it,) = run(fx / "partial-noeof.jsonl")
-    text = (fx / "partial-40.txt").read_text()
+    text = (fx / "partial-40.txt").read_text(encoding="utf-8")
     assert (it.file_tokens, it.file_tokens_from) == (len(text.split()) + 1, "disk")
 
 
@@ -283,7 +284,7 @@ def test_a_file_that_is_gone_is_unknown_never_a_guess(fx):
 
 def test_a_fifo_is_never_opened_and_non_utf8_is_unknown(tmp_path):
     fifo, binary = tmp_path / "pipe", tmp_path / "bin"
-    os.mkfifo(fifo)
+    mkfifo(fifo)
     binary.write_bytes(b"\xff\xfe\x00")
     s = build.Session(59)
     s.read(str(fifo), "x\ny", offset=1, limit=1)   # partial: no full read to fall back on

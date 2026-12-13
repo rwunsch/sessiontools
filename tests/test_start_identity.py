@@ -37,7 +37,7 @@ def test_the_default_agents_folder_is_session_agents(monkeypatch, tmp_path):
     assert ag.agents_root({}) == str(tmp_path / ".session" / "agents")
     assert ag.agents_root({"AGENTS_DIR": "/elsewhere"}) == "/elsewhere"
     (tmp_path / ".session" / "agents" / "alice").mkdir(parents=True)
-    (tmp_path / ".session" / "agents" / "alice" / "alice.md").write_text("You are.\n")
+    (tmp_path / ".session" / "agents" / "alice" / "alice.md").write_text("You are.\n", encoding="utf-8")
     assert ag.resolve_agent("alice", environ={}).file == str(
         tmp_path / ".session" / "agents" / "alice" / "alice.md")
 
@@ -87,11 +87,11 @@ def test_resolve_agent_or_bare_covers_none_and_dash(tmp_path):
 def test_list_agents_mirrors_resolution(tmp_path):
     root = tmp_path / "agents"
     root.mkdir()
-    (root / "flat.md").write_text("x")
+    (root / "flat.md").write_text("x", encoding="utf-8")
     (root / "dir").mkdir()
-    (root / "dir" / "dir.md").write_text("x")
+    (root / "dir" / "dir.md").write_text("x", encoding="utf-8")
     (root / "broken").mkdir()               # no broken.md: resolve refuses it
-    (root / ".hidden.md").write_text("x")
+    (root / ".hidden.md").write_text("x", encoding="utf-8")
     # The default seat's word resolves to the package's built-in whatever the
     # folder holds, so it is always listed (ST-256).
     seat = default_seat.word()
@@ -138,7 +138,7 @@ def test_uuid_identity_mints_dir_and_persists_the_id(tmp_path):
     identity = idn.mint_identity(agent, root=str(tmp_path / "sessions"))
     assert not identity.keyed and identity.minted
     assert re.fullmatch(r"[0-9a-f-]{36}", identity.session_id)
-    with open(os.path.join(identity.session_dir, "session-id")) as handle:
+    with open(os.path.join(identity.session_dir, "session-id"), encoding="utf-8") as handle:
         assert handle.read() == identity.session_id
     assert identity.env == {"CLAUDE_SESSION_ID": identity.session_id}
 
@@ -164,11 +164,11 @@ def test_keyed_identity_drives_the_primitive_and_parses_its_block(tmp_path):
                                  reap_pid=4242)
     assert identity.keyed and identity.session_id == STUB_SID
     assert identity.env["CLAUDE_SESSION_AGENT_SOCK"] == "/tmp/stub-agent.sock"
-    argv = Path(record).read_text().split()
+    argv = Path(record).read_text(encoding="utf-8").split()
     assert argv[argv.index("--agent-name") + 1] == "scout"
     assert argv[argv.index("--reap-pid") + 1] == "4242"
     assert "--session-dir" in argv
-    with open(os.path.join(identity.session_dir, "session-id")) as handle:
+    with open(os.path.join(identity.session_dir, "session-id"), encoding="utf-8") as handle:
         assert handle.read() == STUB_SID
 
 
@@ -192,7 +192,7 @@ def test_the_primitive_never_runs_under_the_callers_identity_or_signing_block(tm
     idn.mint_identity(agent, root=str(tmp_path / "sessions"), keyed=True,
                       environ=caller, reap_pid=4242)
     seen = dict(line.split("=", 1) for line in
-                Path(record + ".env").read_text().splitlines() if "=" in line)
+                Path(record + ".env").read_text(encoding="utf-8").splitlines() if "=" in line)
     assert not [name for name in seen
                 if name.startswith(("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_",
                                     "GIT_CONFIG_VALUE_", "CLAUDE_SESSION_"))
@@ -208,7 +208,7 @@ def test_key_label_is_what_the_primitive_labels_the_key_with(tmp_path):
     idn.mint_identity(agent, root=str(tmp_path / "sessions"), keyed=True,
                       environ={"SESSION_KEY_INIT": stub, "PATH": os.environ["PATH"]},
                       reap_pid=4242, key_label="voicemode+super")
-    argv = Path(record).read_text().split()
+    argv = Path(record).read_text(encoding="utf-8").split()
     assert argv[argv.index("--agent-name") + 1] == "voicemode+super"
 
 
@@ -280,8 +280,8 @@ def test_agent_config_is_the_default_once_it_exists(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     config = tmp_path / ".session" / "agent" / "config"
     (config / "alice").mkdir(parents=True)
-    (config / "alice" / "alice.md").write_text("You are.\n")       # extras: a folder
-    (config / "bnc.md").write_text("You are.\n")                 # none: the flat file
+    (config / "alice" / "alice.md").write_text("You are.\n", encoding="utf-8")       # extras: a folder
+    (config / "bnc.md").write_text("You are.\n", encoding="utf-8")                 # none: the flat file
     assert ag.agents_root({}) == str(config)
     assert ag.resolve_agent("alice", environ={}).file == str(config / "alice" / "alice.md")
     assert ag.resolve_agent("bnc", environ={}).file == str(config / "bnc.md")
@@ -330,7 +330,7 @@ printf 'CLAUDE_SESSION_ID=never\\n'
 
 def write_stub(tmp_path: Path, template: str) -> str:
     stub = tmp_path / "session-key-init-stub"
-    stub.write_text(template % {"dir": tmp_path, "sid": STUB_SID})
+    stub.write_text(template % {"dir": tmp_path, "sid": STUB_SID}, encoding="utf-8")
     stub.chmod(0o755)
     return str(stub)
 
@@ -348,8 +348,8 @@ def test_the_keyed_mint_runs_in_its_own_session(tmp_path):
     SIGHUPed with the seat and the keyholder leaked."""
     identity = mint_with(tmp_path, write_stub(tmp_path, SID_STUB))
     assert identity.session_id == STUB_SID
-    stub_pid = int((tmp_path / "pid").read_text())
-    stub_sid = int((tmp_path / "sid").read_text())
+    stub_pid = int((tmp_path / "pid").read_text(encoding="utf-8"))
+    stub_sid = int((tmp_path / "sid").read_text(encoding="utf-8"))
     assert stub_sid != os.getsid(0)
     assert stub_sid == stub_pid, "the mint should lead a session of its own"
 
@@ -358,7 +358,7 @@ def test_a_blessed_launch_mints_in_the_launchers_session_as_before(tmp_path):
     """The desk-only bless ceremony may need /dev/tty, which a detached mint
     cannot open: LAMP_BLESS keeps the old, undetached path."""
     mint_with(tmp_path, write_stub(tmp_path, SID_STUB), LAMP_BLESS="1")
-    assert int((tmp_path / "sid").read_text()) == os.getsid(0)
+    assert int((tmp_path / "sid").read_text(encoding="utf-8")) == os.getsid(0)
 
 
 def test_ctrl_c_during_a_detached_mint_is_forwarded_not_sigkilled(tmp_path):
@@ -402,16 +402,16 @@ def _ctrl_c_during_a_detached_mint(tmp_path: Path) -> None:
         with pytest.raises(KeyboardInterrupt):
             mint_with(tmp_path, stub)
         assert time.monotonic() - started < 10, "the 30s step was not interrupted"
-        reaper = int((tmp_path / "reaper.pid").read_text())
-        assert (tmp_path / "exit-trap").read_text().startswith("trapped "), \
+        reaper = int((tmp_path / "reaper.pid").read_text(encoding="utf-8"))
+        assert (tmp_path / "exit-trap").read_text(encoding="utf-8").startswith("trapped "), \
             "the mint's EXIT trap never ran - it was killed, not interrupted"
         with pytest.raises(ProcessLookupError):  # the mint itself is gone...
-            os.kill(int((tmp_path / "pid").read_text()), 0)
+            os.kill(int((tmp_path / "pid").read_text(encoding="utf-8")), 0)
         os.kill(reaper, 0)  # ...and the reaper survived the forwarded SIGINT
     finally:
         timer.join(timeout=15)
         if reaper is None and (tmp_path / "reaper.pid").exists():
-            reaper = int((tmp_path / "reaper.pid").read_text())
+            reaper = int((tmp_path / "reaper.pid").read_text(encoding="utf-8"))
         if reaper is not None:
             try:  # the stand-in reaper loops forever; it is ours to end
                 os.kill(reaper, signal.SIGKILL)

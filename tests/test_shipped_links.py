@@ -217,20 +217,20 @@ def test_scan_of_a_planted_file_fails(tmp_path):
     repo = tmp_path / "repo"
     (repo / "docs").mkdir(parents=True)
     (repo / "openspec").mkdir()
-    (repo / ".gitattributes").write_text("/openspec/** export-ignore\n")
+    (repo / ".gitattributes").write_text("/openspec/** export-ignore\n", encoding="utf-8")
     kit = f"{_URL}/sessionkit/blob"
     planted = [f"[x]: {kit}/{MAIN}/docs/x.md",
                f"[y]: {kit}/{MASTER}/docs/y.md",
                f"[z]: {_URL}/{THIS_REPO}/blob/{HEAD}/docs/z.md"]
-    (repo / "docs" / "x.md").write_text("\n".join(planted) + "\n")
-    (repo / "openspec" / "notes.md").write_text("\n".join(planted) + "\n")
+    (repo / "docs" / "x.md").write_text("\n".join(planted) + "\n", encoding="utf-8")
+    (repo / "openspec" / "notes.md").write_text("\n".join(planted) + "\n", encoding="utf-8")
     env = hermetic_env() | {"GIT_CEILING_DIRECTORIES": str(tmp_path)}
     for args in (("init", "-q"), ("add", "-A")):
         subprocess.run(["git", *HOOKS_OFF, *args], cwd=repo, env=env, check=True,
                        capture_output=True)
     assert scan(repo) == [f"docs/x.md:{n}: {line}" for n, line in enumerate(planted, 1)]
     fixed = [f"[x]: {kit}/{HEAD}/docs/x.md", f"[y]: {kit}/{HEAD}/docs/y.md", "[z]: z.md"]
-    (repo / "docs" / "x.md").write_text("\n".join(fixed) + "\n")
+    (repo / "docs" / "x.md").write_text("\n".join(fixed) + "\n", encoding="utf-8")
     assert scan(repo) == []
 
 
@@ -238,7 +238,7 @@ def test_scan_of_an_unpacked_tree_fails(tmp_path):
     """Outside a git checkout every file is scanned; a cache folder is not."""
     planted = f"see {_URL}/sessionkit/tree/{MAIN}/docs\n"
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "x.md").write_text(planted)
+    (tmp_path / "docs" / "x.md").write_text(planted, encoding="utf-8")
     (tmp_path / ".venv").mkdir()
-    (tmp_path / ".venv" / "y.md").write_text(planted)
+    (tmp_path / ".venv" / "y.md").write_text(planted, encoding="utf-8")
     assert scan(tmp_path) == [f"docs/x.md:1: {planted.strip()}"]

@@ -63,14 +63,14 @@ def sidecar(env: dict, sid: str, pid: int, tmux: str | None = None,
         data["tmux"] = tmux
     if agent:
         data["agent"] = agent
-    (directory / f"{pid}-{sid[:4]}.json").write_text(json.dumps(data))
+    (directory / f"{pid}-{sid[:4]}.json").write_text(json.dumps(data), encoding="utf-8")
 
 
 def born(env: dict, sid: str, agent: str | None = None, seat: str | None = None) -> None:
     settings = Path(env["SESSIONS_DIR"]) / sid / "settings"
     settings.mkdir(parents=True, exist_ok=True)
     data = {k: v for k, v in (("agent", agent), ("seat", seat)) if v}
-    (settings / "session.json").write_text(json.dumps(data))
+    (settings / "session.json").write_text(json.dumps(data), encoding="utf-8")
 
 
 def block(seat: str, nickname: str, pane: str, holder: str, mates: str, key: str) -> str:
@@ -162,7 +162,7 @@ def test_a_mate_found_by_the_address_its_launch_handed_down(env):
     sidecar(env, MATE_SID, MATE)
     launch = Path(env["SESSIONS_DIR"]) / MATE_SID / "launch"
     launch.mkdir(parents=True)
-    (launch / "env").write_text(f"HOME=/x\nTM_AGENT_ADDRESS={SEAT}\n")
+    (launch / "env").write_text(f"HOME=/x\nTM_AGENT_ADDRESS={SEAT}\n", encoding="utf-8")
     facts = bi.gather(SID, SEAT, None, keyed=False, environ=env, table=lambda: table(MATE))
     assert facts.mates == "1: bbbbbbbb (no pane)"
 
@@ -202,8 +202,8 @@ def test_main_writes_the_block_0600_atomically(tmp_path, env):
                    environ={**env, "CLAUDE_SESSION_ID": SID}) == 0
     path = session / bi.IDENTITY_FILE
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert path.read_text().startswith("# Who you are (at launch)\n")
-    assert "- **Nickname**: scout.3f9c2a1e\n" in path.read_text()
+    assert path.read_text(encoding="utf-8").startswith("# Who you are (at launch)\n")
+    assert "- **Nickname**: scout.3f9c2a1e\n" in path.read_text(encoding="utf-8")
     assert [p.name for p in session.iterdir()] == [bi.IDENTITY_FILE]
 
 
@@ -309,11 +309,11 @@ def test_a_live_launch_writes_the_block_before_the_vendor_starts(tmp_path):
                    "SESSION_STATE_DIR": str(tmp_path / "state")},
         stub_body=PROBE_STUB)
     assert result.returncode == 0, result.stderr
-    seen = (record / "identity-before-vendor").read_text()
+    seen = (record / "identity-before-vendor").read_text(encoding="utf-8")
     [session] = list(sessions.iterdir())
     path = session / bi.IDENTITY_FILE
-    assert seen == path.read_text()
+    assert seen == path.read_text(encoding="utf-8")
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert f"- **Session ID**: {session.name}\n" in seen
     assert f"- **Nickname**: scout+{session.name[:8]}\n" in seen
-    assert "Who you are" not in "\0".join((record / "argv").read_text().split("\0"))
+    assert "Who you are" not in "\0".join((record / "argv").read_text(encoding="utf-8").split("\0"))
