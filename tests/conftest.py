@@ -68,6 +68,9 @@ import _scanlist
 import ledger_skip_support
 import pytest
 from platform_support import executable_script_reason, posix_only_reason
+# The wall's own stubs are made executable with the real chmod: the Windows guard
+# below skips a TEST that makes a #! script executable, and the wall is in every test.
+_wall_chmod = os.chmod
 from start_support import WALLED_BIN, WALLED_STUBS
 
 from sessiontools import busy, settings
@@ -163,7 +166,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     for name in ("paplay", "pw-play", "aplay"):
         stub = mute / name
         stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        stub.chmod(0o755)
+        _wall_chmod(stub, 0o755)
     monkeypatch.setenv("PATH", f"{mute}{os.pathsep}{os.environ.get('PATH', '')}")
     # No test runs launchctl (ST-132 do-004): `session sound engine`'s
     # `_launchctl` raises while this is set. Tests replace it with a double.
@@ -180,7 +183,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
     # wants systemd points SESSIONPLATFORM_SYSTEMCTL at its FakeSystemctl.
     fenced = tmp_path_factory.mktemp("no-systemctl") / "systemctl"
     fenced.write_text("#!/bin/sh\necho 'systemctl is fenced off in tests' >&2\nexit 97\n", encoding="utf-8")
-    fenced.chmod(0o755)
+    _wall_chmod(fenced, 0o755)
     monkeypatch.setenv("SESSIONPLATFORM_SYSTEMCTL", str(fenced))
     for variable in ("SESSIONKIT_SYSTEMCTL", "SESSIONPLATFORM_SERVICE_MANAGER",
                      "SESSIONKIT_SERVICE_MANAGER"):
@@ -216,7 +219,7 @@ def _walled_off_from_the_live_sessions(monkeypatch, tmp_path_factory):
         stub = os.path.join(walled, name)
         with open(stub, "w", encoding="utf-8") as handle:
             handle.write(f"#!/bin/sh\necho '{name} is walled off in tests' >&2\nexit 97\n")
-        os.chmod(stub, 0o755)
+        _wall_chmod(stub, 0o755)
     monkeypatch.setenv("PATH", walled + os.pathsep + os.environ.get("PATH", ""))
     yield
     kill_private_servers(sockets)
