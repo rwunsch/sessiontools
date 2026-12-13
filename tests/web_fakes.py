@@ -5,6 +5,7 @@ runs. No TCP anywhere: every socket is a unix socket in a 0700 tmp dir."""
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import shutil
@@ -128,7 +129,7 @@ def wait_for(cond: Callable[[], bool], timeout: float = 10.0, every: float = 0.0
 
 def alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return False
     except PermissionError:

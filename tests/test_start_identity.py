@@ -4,6 +4,7 @@ core and do-009 (a dry run mints nothing) sections."""
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import os
 import re
 import signal
@@ -407,7 +408,7 @@ def _ctrl_c_during_a_detached_mint(tmp_path: Path) -> None:
             "the mint's EXIT trap never ran - it was killed, not interrupted"
         with pytest.raises(ProcessLookupError):  # the mint itself is gone...
             os.kill(int((tmp_path / "pid").read_text(encoding="utf-8")), 0)
-        os.kill(reaper, 0)  # ...and the reaper survived the forwarded SIGINT
+        procs_probe(reaper)  # ...and the reaper survived the forwarded SIGINT
     finally:
         timer.join(timeout=15)
         if reaper is None and (tmp_path / "reaper.pid").exists():

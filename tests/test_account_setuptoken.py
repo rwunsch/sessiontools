@@ -19,6 +19,7 @@ print, the mirror's line or a repr. Also: no `sk-ant-` in any drawn frame
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import base64
 import json
 import os
@@ -1210,7 +1211,7 @@ def assert_terminal_clean(token: str, result: Result) -> None:
 
 def gone(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return True
     return False

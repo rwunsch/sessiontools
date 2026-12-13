@@ -23,6 +23,7 @@ characters in a row of the token's body, anywhere.
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import base64
 import io
 import json
@@ -1015,7 +1016,7 @@ def test_a_hung_insert_is_ended_and_its_good_entry_read_back_and_registered(e2e,
     end = time.monotonic() + 5
     while time.monotonic() < end:
         try:
-            os.kill(pid, 0)
+            procs_probe(pid)
         except ProcessLookupError:
             break
         time.sleep(0.05)

@@ -7,6 +7,7 @@ variables. Each scenario runs the RENDERED lines under bash with a stub
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import shlex
@@ -227,7 +228,7 @@ def test_a_command_that_hangs_is_killed_with_what_it_started(home, bin_dir):
     deadline = time.monotonic() + GONE_WITHIN   # killed with its group; reaped by init
     while True:
         try:
-            os.kill(child, 0)
+            procs_probe(child)
         except ProcessLookupError:
             break
         if time.monotonic() > deadline:

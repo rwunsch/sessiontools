@@ -24,6 +24,7 @@ another value), `no-write` (exits 0 having written nothing) and
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import base64
 import os
 import secrets as pysecrets
@@ -229,7 +230,7 @@ READY_TIMEOUT = 3
 
 def _dead(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return True
     return False

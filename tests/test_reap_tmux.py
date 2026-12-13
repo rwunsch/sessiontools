@@ -17,6 +17,7 @@ the teardown kills exactly those, by process group.
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import secrets
@@ -192,7 +193,7 @@ def _panes(server: Server) -> dict[int, str]:
 
 def alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return False
     except PermissionError:

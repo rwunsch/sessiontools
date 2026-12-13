@@ -5,6 +5,7 @@ the old suite's context and delivery sections."""
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import stat
@@ -876,7 +877,7 @@ def test_an_unmarked_file_runs_to_the_same_injected_context_as_required_false():
 
 def _alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return False
     except PermissionError:  # it exists, owned by someone else
