@@ -126,3 +126,30 @@ def test_sockets_without_getuid_is_empty_no_tmux_on_windows(monkeypatch):
     monkeypatch.delattr(os, "getuid", raising=False)
     monkeypatch.setattr(tmux, "answers", lambda p: pytest.fail("knocked on a socket"))
     assert tmux.sockets() == []
+
+
+# --- Windows: tmux is psmux --------------------------------------------------
+
+def test_windows_sockets_is_default_when_psmux_answers(monkeypatch):
+    monkeypatch.setattr(tmux, "WINDOWS", True)
+    calls = []
+    monkeypatch.setattr(tmux.subprocess, "run",
+                        lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    assert tmux.sockets() == ["default"]
+    assert calls == [[tmux.TMUX_BIN, "list-sessions"]]
+
+
+def test_windows_sockets_is_empty_when_psmux_has_no_server(monkeypatch):
+    monkeypatch.setattr(tmux, "WINDOWS", True)
+    monkeypatch.setattr(tmux.subprocess, "run", lambda cmd, **k: subprocess.CompletedProcess(cmd, 1, "", "no server"))
+    assert tmux.sockets() == []
+
+
+def test_windows_default_is_asked_without_dash_l(monkeypatch):
+    # psmux keeps one server per session; `-L default` lists nothing, a plain call lists every pane.
+    monkeypatch.setattr(tmux, "WINDOWS", True)
+    calls = []
+    monkeypatch.setattr(tmux.subprocess, "run",
+                        lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "42952 %1\n", ""))
+    assert tmux.panes("default") == {42952: "%1"}
+    assert "-L" not in calls[0]

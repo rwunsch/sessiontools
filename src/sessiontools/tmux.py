@@ -28,6 +28,8 @@ from pathlib import Path
 from sessiontools.procs import Proc, ancestors
 
 TMUX_BIN = shutil.which("tmux") or "tmux"
+#: True on native Windows, where tmux is psmux (a module constant so a test can play Windows).
+WINDOWS = os.name == "nt"
 
 #: A connect() that fails with one of these proves no server is there.
 NO_SERVER = frozenset({errno.ECONNREFUSED, errno.ENOENT, errno.ENOTSOCK})
@@ -42,6 +44,8 @@ def run(arguments: list[str], socket: str | None = None,
     None is the AMBIENT server ($TMUX, else default) - what a process in a
     pane wants when it acts on its own pane. A refusal is the returncode;
     a missing tmux raises OSError, a hung one TimeoutExpired."""
+    if WINDOWS and socket == "default":
+        socket = None   # psmux: one server per session, all seen without -L; `-L default` sees none
     command = [TMUX_BIN, *(["-L", socket] if socket else []), *arguments]
     return subprocess.run(command, capture_output=True, text=True, env=env,
                           timeout=timeout, check=False)
@@ -95,8 +99,14 @@ def answers(path: Path) -> bool:
 def sockets() -> list[str]:
     """Every LIVE tmux server's `-L` name, "default" first. A socket file
     no server answers is skipped without forking tmux; a folder that cannot
-    be read is ["default"], the one server worth one try. Where the OS has
-    no user ids (Windows) there is no native tmux either: [] at once."""
+    be read is ["default"], the one server worth one try. On Windows the
+    tmux is psmux, which keeps one server per session and lists them all
+    without -L: ["default"] when it answers, else []."""
+    if WINDOWS:
+        try:
+            return ["default"] if run(["list-sessions"], timeout=5).returncode == 0 else []
+        except (OSError, subprocess.SubprocessError):
+            return []
     if not hasattr(os, "getuid"):
         return []
     base = Path(os.environ.get("TMUX_TMPDIR") or "/tmp") / f"tmux-{os.getuid()}"
