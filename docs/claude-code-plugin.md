@@ -50,6 +50,12 @@ its hooks; the `session` command works without it.
   to the context. On; a session with no block is silent;
   `SESSIONTOOLS_HOOK_IDENTITY=off` turns it off. See
   [the identity block][identity].
+- **The standing rules** (`hooks/session-info standing`, SessionStart):
+  adds `~/.sessionkit/tools/settings/standing.md`, the rules every
+  session on this host starts with, to the context of every session,
+  however it was started. On; no file is silent;
+  `SESSIONTOOLS_HOOK_STANDING=off` turns it off. See
+  [the session-info hooks][session-info].
 
 ## Install
 
