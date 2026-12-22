@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from sessiontools.procs import Proc
 
 from sessiontools import procs
-from sessiontools.procs import Proc
 
 T0 = procs.parse_ctime("Sun Jun  9 17:00:00 2030")
 
@@ -162,3 +162,25 @@ def test_the_real_ps_with_commands_names_this_process():
     table = procs.table(commands=True)
     me = table[os.getpid()]
     assert me.started is not None and me.command and "python" in me.command.lower()
+
+
+# ---- Windows: FILETIME starts and the kernel's process table ------------------
+
+def test_a_windows_procstart_is_a_filetime():
+    # What Claude Code for Windows writes: 100 ns steps since 1601-01-01 UTC (here 2030-06-09 17:00:00 UTC).
+    assert procs.parse_start("135517284000000000") == 1907254800.0
+
+
+def test_linux_clock_ticks_stay_clock_ticks(monkeypatch):
+    monkeypatch.setattr(procs, "boot_time", lambda: 1_900_000_000)
+    monkeypatch.setattr(procs, "clock_ticks", lambda: 100)
+    assert procs.parse_start("88300") == 1_900_000_883.0
+
+
+def test_windows_table_comes_from_sessionplatform_and_matches_a_filetime_claim():
+    from types import SimpleNamespace as P
+    found = [P(pid=42, ppid=7, argv=["claude.exe", "--session-id", "x"], started=1907254800.4)]
+    table = procs.windows_table(commands=True, found=found)
+    assert table[42] == procs.Proc(42, 7, 1907254800.4, "claude.exe --session-id x")
+    assert procs.same_process(42, "135517284000000000", table)
+    assert not procs.same_process(42, "135517284990000000", table)   # 99 s later: a reused pid

@@ -74,7 +74,7 @@ def clock_ticks() -> int:
 def parse_start(text: str | None) -> float | None:
     """A sidecar's `procStart` -> epoch seconds; None when it is not one.
 
-    Two encodings, told apart by their shape, never by the platform:
+    Three encodings, told apart by their shape, never by the platform:
     - UTC ctime (`Sun Jun  9 17:00:00 2030`), what Claude Code writes on
       macOS: `parse_ctime`.
     - Bare digits (`88300`), what it writes on Linux: the process's start
@@ -83,13 +83,28 @@ def parse_start(text: str | None) -> float | None:
       `lstart`, so it lands on the second the process table shows. With no
       boot time to add (no PROC_STAT) it is None: not provably live.
       The kernel prints starttime as an unsigned 64-bit number, at most 20
-      digits; a longer run of digits is not one, and is None too."""
+      digits; a longer run of digits is not one, and is None too.
+    - Bare digits, 17 or more (`134424494995202378`), what it writes on
+      Windows: a FILETIME, 100-nanosecond steps since 1601-01-01 UTC. Clock
+      ticks that long would be a machine up for millions of years."""
     if text and text.isascii() and text.isdigit():
         if len(text) > 20:
             return None
+        if len(text) >= FILETIME_DIGITS:
+            return filetime_seconds(int(text))
         boot = boot_time()
         return None if boot is None else float(boot + int(text) // clock_ticks())
     return parse_ctime(text)
+
+
+#: Windows FILETIME: 100 ns steps since 1601-01-01; Unix epoch is this many seconds later.
+FILETIME_DIGITS = 17
+FILETIME_EPOCH_OFFSET = 11644473600
+
+
+def filetime_seconds(value: int) -> float:
+    """A Windows FILETIME -> epoch seconds."""
+    return value / 10_000_000 - FILETIME_EPOCH_OFFSET
 
 
 @dataclass(frozen=True)
@@ -114,6 +129,8 @@ def table(commands: bool = False) -> dict[int, Proc]:
     COMMANDS adds the `command=` column, last, after the five words of
     `lstart`; a process whose command `ps` prints empty gets "". Without it
     the table is exactly the one every caller always read."""
+    if os.name == "nt":   # no ps: the kernel's list, through sessionplatform
+        return windows_table(commands)
     env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
     fields = "pid=,ppid=,lstart=,command=" if commands else "pid=,ppid=,lstart="
     try:
@@ -122,6 +139,19 @@ def table(commands: bool = False) -> dict[int, Proc]:
     except (OSError, subprocess.SubprocessError):
         return {}
     return parse_table(out, commands)
+
+
+def windows_table(commands: bool = False, found=None) -> dict[int, Proc]:
+    """The table on Windows, from `sessionplatform.procs.running()` (FOUND, for a test).
+    A venv's python.exe launcher and its child carry the same arguments; both are kept,
+    as `ps` keeps both of a pair on POSIX."""
+    if found is None:
+        try:
+            from sessionplatform import procs as _platform
+            found = _platform.running()
+        except (OSError, ImportError):
+            return {}
+    return {p.pid: Proc(p.pid, p.ppid, p.started, " ".join(p.argv) if commands else None) for p in found}
 
 
 def parse_table(out: str, commands: bool = False) -> dict[int, Proc]:

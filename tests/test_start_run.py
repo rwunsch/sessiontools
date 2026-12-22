@@ -16,6 +16,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from sessiontools.start import run
+from sessiontools.start.agents import Agent
+from sessiontools.start.environment import SESSION_IDENTITY_VARS
+from sessiontools.start.errors import EXIT_OK, EXIT_USAGE, LaunchError
 from start_support import (
     FIXTURES,
     TIMEOUT_S,
@@ -31,10 +35,6 @@ from start_support import (
 )
 
 from sessiontools import start
-from sessiontools.start import run
-from sessiontools.start.agents import Agent
-from sessiontools.start.environment import SESSION_IDENTITY_VARS
-from sessiontools.start.errors import EXIT_OK, EXIT_USAGE, LaunchError
 
 # ---------- main, in-process: dry runs ONLY (a live main execs the runner) ---------
 
@@ -215,6 +215,35 @@ def test_a_failed_exec_takes_its_files_with_it(tmp_path, monkeypatch):
     with pytest.raises(LaunchError) as excinfo:
         run.execute(plan)
     assert "exec failed" in str(excinfo.value)
+    assert all(not os.path.exists(item.path) for item in plan.files)
+
+
+def test_windows_runs_the_script_in_git_bash_and_a_finished_session_keeps_its_files(tmp_path, monkeypatch):
+    # Windows has no exec: the script runs as a child and its exit code ends us (SystemExit).
+    # That is a session that ran, not a failed launch: its files must stay.
+    from sessionplatform import shell
+    plan = plan_for(tmp_path, "start:\n  context:\n    system-prompt:\n      - echo hi\n")
+    monkeypatch.setattr(shell, "WINDOWS", True)
+    monkeypatch.setattr(shell, "bash", lambda environ=None: r"C:\Program Files\Git\bin\bash.exe")
+    seen = []
+    monkeypatch.setattr(shell.subprocess, "call", lambda argv, env=None: seen.append(argv) or 0)
+    monkeypatch.setattr(run, "name_own_window", lambda *a, **k: None)
+    with pytest.raises(SystemExit) as done:
+        run.execute(plan)
+    assert done.value.code == 0
+    assert seen == [[r"C:\Program Files\Git\bin\bash.exe", "-c", plan.script]]
+    assert all(os.path.exists(item.path) for item in plan.files)
+
+
+def test_no_git_bash_on_windows_is_a_launch_error_that_takes_its_files(tmp_path, monkeypatch):
+    from sessionplatform import shell
+    plan = plan_for(tmp_path, "start:\n  context:\n    system-prompt:\n      - echo hi\n")
+    monkeypatch.setattr(shell, "WINDOWS", True)
+    monkeypatch.setattr(shell, "bash", lambda environ=None: (_ for _ in ()).throw(shell.NoBash("no Git Bash found")))
+    monkeypatch.setattr(run, "name_own_window", lambda *a, **k: None)
+    with pytest.raises(LaunchError) as excinfo:
+        run.execute(plan)
+    assert "Git Bash" in str(excinfo.value)
     assert all(not os.path.exists(item.path) for item in plan.files)
 
 

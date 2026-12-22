@@ -23,6 +23,7 @@ import sys
 from collections.abc import Mapping
 from typing import NamedTuple
 
+from sessionplatform import shell
 from sessiontools import tmux as _tmux
 from sessiontools.start.agents import Agent
 from sessiontools.start.context import ContextResult, PlannedFile, discard, materialize
@@ -273,12 +274,20 @@ def execute(plan: LaunchPlan) -> None:
         sys.stdout.flush()
         sys.stderr.flush()
         try:
-            os.execvpe("bash", ["bash", "-c", plan.script], script_environ(plan))
+            # "bash" on POSIX; Git Bash on Windows, never System32's bash.exe (WSL's).
+            # On Windows there is no exec: replace_process runs the script and ends
+            # this process with its exit code (SystemExit), which is a finished
+            # launch, not a failed one: its files stay (below).
+            shell.replace_process([shell.bash(), "-c", plan.script], script_environ(plan))
+        except shell.NoBash as error:
+            raise LaunchError(str(error)) from error
         except OSError as error:
             raise LaunchError(f"exec failed: {error}") from error
         # A real exec never gets here. A stand-in that returns is a launch
         # that did not happen, and its files go like any other failure's.
         raise LaunchError("exec returned without replacing the process")
+    except SystemExit:
+        raise   # Windows: the session ran and ended; its files are its record
     except BaseException:
         discard_files(written)
         raise
