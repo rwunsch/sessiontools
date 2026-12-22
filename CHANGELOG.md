@@ -9,6 +9,18 @@ stamps this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Standing rules for every session on a host.** A new SessionStart
+  verb, `session-info standing`, puts the text of
+  `~/.sessionkit/tools/settings/standing.md` into the context of every
+  session on the host, on every source (startup, resume, clear,
+  compact), whether or not `session start` launched it. It is on by
+  default and its switch is the file: no file, or an empty one, says
+  nothing and starts no python. `SESSIONTOOLS_HOOK_STANDING=off` turns
+  it off. A file over 8000 characters is cut there, with one line that
+  says so.
+
 ## [0.4.0] - 2026-11-15
 
 ### Added

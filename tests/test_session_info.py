@@ -603,3 +603,95 @@ def test_identity_is_registered_and_described():
     description = spec["description"]
     assert session_info.IDENTITY_ENV in description and "identity.md" in description
     assert session_info.IDENTITY_ENV in SHIM.read_text()
+
+
+# 9. The standing verb: the host's standing rules, for every session ------------
+#
+# ON by default; its switch is the file ~/.sessionkit/tools/settings/standing.md.
+# HOME is the test's own, so no real rules leak in.
+
+STANDING_TEXT = ("# Standing rules on this host\n\n1. Questions for Robert go to the main "
+                 "session, café ✓.\n")
+
+
+def plant_standing(home: Path, text: str | bytes = STANDING_TEXT) -> Path:
+    d = home / ".sessionkit" / "tools" / "settings"
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / session_info.STANDING_FILE
+    path.write_bytes(text.encode() if isinstance(text, str) else text)
+    return path
+
+
+@pytest.mark.parametrize("source", [*SOURCES, None])
+def test_standing_emits_the_file_on_every_source_with_no_switch_set(pybin, tmp_path, source):
+    plant_standing(tmp_path)
+    out = emitted(run_shim("standing", payload(source=source), {"HOME": str(tmp_path)}, pybin))
+    assert out == {"hookEventName": "SessionStart", "additionalContext": STANDING_TEXT}
+
+
+def test_standing_reaches_a_session_session_start_never_launched(pybin, tmp_path):
+    """No identity block, no session dir: the rules still arrive."""
+    plant_standing(tmp_path)
+    env = {"HOME": str(tmp_path), "SESSIONS_DIR": str(tmp_path / "none")}
+    assert emitted(run_shim("standing", payload(), env, pybin))["additionalContext"] == \
+        STANDING_TEXT
+
+
+@pytest.mark.parametrize("data", [None, b"", b"  \n\n", b"\xff\xfe not utf-8\n"])
+def test_standing_no_file_or_one_it_cannot_use_is_silent(pybin, tmp_path, data):
+    if data is not None:
+        plant_standing(tmp_path, data)
+    assert_silent(run_shim("standing", payload(), {"HOME": str(tmp_path)}, pybin))
+
+
+def test_standing_with_no_file_no_python_starts(tmp_path):
+    py, mark = marked_python(tmp_path)
+    env = {"HOME": str(tmp_path), "SESSIONTOOLS_PYTHON": str(py)}
+    assert_silent(run_shim("standing", payload(), env, None))
+    assert not mark.exists()
+    plant_standing(tmp_path)
+    emitted(run_shim("standing", payload(), env, None))
+    assert mark.exists()
+
+
+@pytest.mark.parametrize("value", ["off", "OFF", "0", "false", "no"])
+def test_standing_off_spellings_switch_it_off(tmp_path, value):
+    plant_standing(tmp_path)
+    py, mark = marked_python(tmp_path)
+    env = {"HOME": str(tmp_path), "SESSIONTOOLS_PYTHON": str(py),
+           session_info.STANDING_ENV: value}
+    assert_silent(run_shim("standing", payload(), env, None))
+    assert not mark.exists()
+
+
+def test_standing_a_subagent_is_silent(pybin, tmp_path):
+    plant_standing(tmp_path)
+    body = payload(agent_id="a1b2c3", agent_type="Explore")
+    assert_silent(run_shim("standing", body, {"HOME": str(tmp_path)}, pybin))
+
+
+def test_standing_a_long_file_is_cut_and_says_so(tmp_path):
+    plant_standing(tmp_path, "x" * (session_info.STANDING_MAX + 50))
+    out = session_info.standing_output(payload(), {"HOME": str(tmp_path)})
+    text = out["hookSpecificOutput"]["additionalContext"]
+    assert text.startswith("x" * session_info.STANDING_MAX)
+    assert "x" * (session_info.STANDING_MAX + 1) not in text
+    assert "standing.md is cut here" in text
+
+
+def test_standing_the_module_rechecks_the_switch(tmp_path):
+    plant_standing(tmp_path)
+    env = {"HOME": str(tmp_path), session_info.STANDING_ENV: "off"}
+    out = io.StringIO()
+    assert session_info.main(["standing"], io.StringIO(json.dumps(payload())), out, env) == 0
+    assert out.getvalue() == ""
+
+
+def test_standing_is_registered_and_described():
+    spec = json.loads(HOOKS.read_text())
+    commands = [h["command"] for entry in spec["hooks"]["SessionStart"]
+                for h in entry["hooks"]]
+    assert commands.count('"${CLAUDE_PLUGIN_ROOT}/hooks/session-info" standing') == 1
+    description = spec["description"]
+    assert session_info.STANDING_ENV in description and "standing.md" in description
+    assert session_info.STANDING_ENV in SHIM.read_text()
