@@ -10,6 +10,9 @@ shim that runs `main([verb])`), one registration per verb:
     identity  emits `additionalContext`: the identity block `session start`
               wrote for this session (`identity.md`), byte for byte, the
               same text `session identity` prints.
+    standing  emits `additionalContext`: the host's standing rules, the
+              file `~/.sessionkit/tools/settings/standing.md`, byte for
+              byte, for EVERY session on the host, however it was started.
 
 Title and context are DEFAULT OFF. Each has its own switch, read from the
 environment the hook inherits:
@@ -24,6 +27,14 @@ no) switches it off. It fires on every source: after `resume`, `clear` or
 `compact` the payload's session id names the block, and a session with a
 new id (a `clear`) has none, so it says nothing. Every fact in the block
 that can change is labelled "at launch".
+
+Standing is ON too, and its switch is also the file: no `standing.md`, or
+an empty one, says nothing. It is the one place a person writes rules every
+session on this host starts with (who to ask, how to reach them), whatever
+the repo or the launcher. It fires on every source, so a session that was
+cleared or compacted is told again. SESSIONTOOLS_HOOK_STANDING=off (or 0 /
+false / no) switches it off. A file over STANDING_MAX characters is cut
+there, with one line that says so.
 
 The shim checks the switch before python starts; `main` checks it again, so
 the module is safe to call directly.
@@ -61,6 +72,13 @@ from collections.abc import Mapping, Sequence
 TITLE_ENV = "SESSIONTOOLS_HOOK_TITLE"
 CONTEXT_ENV = "SESSIONTOOLS_HOOK_SESSION_INFO"
 IDENTITY_ENV = "SESSIONTOOLS_HOOK_IDENTITY"
+STANDING_ENV = "SESSIONTOOLS_HOOK_STANDING"
+
+#: The standing rules' file, in the tools package's settings directory.
+STANDING_FILE = "standing.md"
+
+#: The most characters of standing.md one session start injects.
+STANDING_MAX = 8000
 LAUNCH_INFO_ENV = "SESSIONTOOLS_LAUNCH_INFO"
 
 #: Any of these, in any case, switches a verb on. The shim matches the word
@@ -68,7 +86,8 @@ LAUNCH_INFO_ENV = "SESSIONTOOLS_LAUNCH_INFO"
 #: `switched_on` also strips it, which only a direct caller sees.
 ON_WORDS = frozenset({"on", "1", "true", "yes"})
 
-#: Any of these, in any case, switches a DEFAULT-ON verb (identity) off.
+#: Any of these, in any case, switches a DEFAULT-ON verb (identity,
+#: standing) off.
 OFF_WORDS = frozenset({"off", "0", "false", "no"})
 
 EVENT = "SessionStart"
@@ -97,9 +116,12 @@ def switched_off(env: Mapping[str, str], name: str) -> bool:
 
 
 def enabled(verb: str, env: Mapping[str, str]) -> bool:
-    """VERB may run: identity unless switched off, the others only when on."""
+    """VERB may run: identity and standing unless switched off, the others
+    only when on."""
     if verb == "identity":
         return not switched_off(env, IDENTITY_ENV)
+    if verb == "standing":
+        return not switched_off(env, STANDING_ENV)
     return verb in SWITCHES and switched_on(env, SWITCHES[verb])
 
 
@@ -196,7 +218,36 @@ def identity_output(payload: object, env: Mapping[str, str]) -> dict | None:
     return _output(additionalContext=text)
 
 
-VERBS = {"title": title_output, "context": context_output, "identity": identity_output}
+def standing_path(env: Mapping[str, str]):
+    """`~/.sessionkit/tools/settings/standing.md`, through the settings
+    module's one spelling of the tools package's directory."""
+    from sessiontools import settings
+    return settings.package_dir("tools", env) / STANDING_FILE
+
+
+def standing_output(payload: object, env: Mapping[str, str]) -> dict | None:
+    """The standing hook's JSON: the host's standing rules as context, or
+    None when it should say nothing (switched off, a subagent's payload, no
+    file, an empty one, or any fault reading it). The text is the file's,
+    decoded as UTF-8 and never re-worded, cut at STANDING_MAX characters."""
+    if switched_off(env, STANDING_ENV):
+        return None
+    if not _session_id(payload):
+        return None
+    try:
+        text = standing_path(env).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not text.strip():
+        return None
+    if len(text) > STANDING_MAX:
+        text = (text[:STANDING_MAX] + f"\n\n[standing.md is cut here at {STANDING_MAX} "
+                "characters; read the rest in the file]\n")
+    return _output(additionalContext=text)
+
+
+VERBS = {"title": title_output, "context": context_output, "identity": identity_output,
+         "standing": standing_output}
 
 
 def main(argv: Sequence[str] | None = None, stdin=None, stdout=None,

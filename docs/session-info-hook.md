@@ -1,8 +1,8 @@
 # The session-info hooks (plugin hooks)
 
-Three SessionStart hooks, one shim: `hooks/session-info` (`hooks/hooks.json`,
+Four SessionStart hooks, one shim: `hooks/session-info` (`hooks/hooks.json`,
 one entry per verb). **The title and context hooks are off by default; the
-identity hook is on, and its switch is the file.** Each has its own
+identity and standing hooks are on, and each one's switch is its file.** Each has its own
 switch, and the shim checks it before python starts.
 
 | variable | what it does |
@@ -10,9 +10,10 @@ switch, and the shim checks it before python starts.
 | `SESSIONTOOLS_HOOK_TITLE=on` | the title hook runs (also `1`, `true`, `yes`) |
 | `SESSIONTOOLS_HOOK_SESSION_INFO=on` | the context hook runs (also `1`, `true`, `yes`) |
 | `SESSIONTOOLS_HOOK_IDENTITY=off` | the identity hook does not run (also `0`, `false`, `no`) |
+| `SESSIONTOOLS_HOOK_STANDING=off` | the standing hook does not run (also `0`, `false`, `no`) |
 
 For title and context, anything else, or unset, leaves the hook off. For
-identity, anything else leaves it on. Set them in the session's
+identity and standing, anything else leaves it on. Set them in the session's
 environment, or in a settings file's `env` block.
 
 ## The title hook
@@ -120,6 +121,21 @@ session id, seat, nickname, pane, call holder, seat-mates and key. See
   through `sessiontools.identity_block`, the reader `session identity`
   uses.
 - It ships unreleased: see [the plugin][plugin].
+
+## The standing hook
+
+It adds the host's standing rules to every session's context: the file
+`~/.sessionkit/tools/settings/standing.md`, byte for byte. Write there
+what every session on this computer must know from its first turn, for
+example who answers its questions.
+
+- It reaches **every** session on the host, on every source (`startup`,
+  `resume`, `clear`, `compact`), whether or not `session start` launched
+  it. A cleared or compacted session is told again.
+- No file, or an empty one, says nothing, and the shim checks the file
+  before python starts, so a host without rules pays nothing.
+- A file over 8000 characters is cut there, with one line that says so.
+- A subagent's start is silent.
 
 [plugin]: claude-code-plugin.md
 [identity]: identity-block.md

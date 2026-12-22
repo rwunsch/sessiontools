@@ -142,6 +142,7 @@ off while no layer sets them ([the settle alert][settle]).
 | `SESSIONTOOLS_HOOK_TITLE` | off | `on` (or `1`, `true`, `yes`) sets the session title to the short session id at SessionStart. |
 | `SESSIONTOOLS_HOOK_SESSION_INFO` | off | `on` (or `1`, `true`, `yes`) adds the session-info block to the context at SessionStart. |
 | `SESSIONTOOLS_HOOK_IDENTITY` | on | `off` (or `0`, `false`, `no`) stops the identity block being added to the context at SessionStart. A session with no block is silent either way. |
+| `SESSIONTOOLS_HOOK_STANDING` | on | `off` (or `0`, `false`, `no`) stops the host's standing rules, `~/.sessionkit/tools/settings/standing.md`, being added to every session's context at SessionStart. With no file it is silent either way. |
 | `SESSIONTOOLS_LAUNCH_INFO` | unset | Set by `session start` to the session id its launch-info carries. The session-info block then leaves that id out on startup. |
 | `SESSIONTOOLS_PYTHON` | the `session` command's python | The python the busy sound, settle alert, clock line, Markdown lint, hidden-failure note and session-info hooks run. |
 
