@@ -22,8 +22,6 @@ import shutil
 import sys
 from collections.abc import Mapping
 from typing import NamedTuple
-
-from sessionplatform import shell
 from sessiontools import tmux as _tmux
 from sessiontools.start.agents import Agent
 from sessiontools.start.context import ContextResult, PlannedFile, discard, materialize
@@ -267,6 +265,9 @@ def execute(plan: LaunchPlan) -> None:
     it, the secret file first among them. Once, only a failed exec
     did: an OSError out of the window naming
     left live credentials on disk. The old launcher had the same gap."""
+    # at the call, not at import: a hook's python may have no (or an older)
+    # sessionplatform, and must still import what reaches this module
+    from sessionplatform import shell
     written = write_files(plan)
     try:
         name_own_window(plan.agent, plan.vendor)
