@@ -241,7 +241,7 @@ def box_gate(seat: str, environ: Mapping[str, str] | None = None,
     usage error: `NO_BOX`. Anything else - not on PATH, a timeout, a usage
     error, another exit - is `UNBOXED`, naming why. It never makes a box."""
     try:
-        result = run(["message", "box", "path", seat], capture_output=True, text=True,
+        result = run(["message", "box", "path", seat], capture_output=True, text=True, encoding="utf-8",
                      timeout=BOX_CHECK_TIMEOUT_S, env=host_environ(environ),
                      stdin=subprocess.DEVNULL, check=False)
     except FileNotFoundError:

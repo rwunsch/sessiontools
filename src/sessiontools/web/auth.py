@@ -59,7 +59,6 @@ from __future__ import annotations
 
 import base64
 import contextlib
-from sessionplatform import locks as fcntl
 import hashlib
 import hmac
 import ipaddress
@@ -75,6 +74,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
+
+from sessionplatform import locks as fcntl
+from sessiontools import _private
 
 #: The session cookie's name. Rooms never see it (the proxy strips it).
 COOKIE_NAME = "kit_session"
@@ -182,7 +184,7 @@ class Store:
         d = self.directory
         d.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileExistsError):
-            d.mkdir(mode=0o700)
+            _private.make(d)
         st = os.lstat(d)
         if not stat.S_ISDIR(st.st_mode):
             raise AuthError(f"{d}: not a directory; refusing it")

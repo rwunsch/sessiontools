@@ -51,7 +51,6 @@ from __future__ import annotations
 
 import datetime
 import errno
-from sessionplatform import locks as fcntl
 import math
 import os
 import signal
@@ -64,6 +63,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+from sessionplatform import locks as fcntl
+from sessiontools import _private
 from sessiontools.claude_code import (
     DEFAULT_LISTENERS,
     PANE_BUSY,
@@ -417,7 +418,7 @@ def acquire(path: Path) -> int | None:
     descriptor, or None when another process holds it. Closing the
     descriptor (or dying, even by SIGKILL) drops it. OSError when the file
     cannot be opened at all."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _private.make(path.parent, parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -435,7 +436,7 @@ def acquire(path: Path) -> int | None:
 def holder(path: Path) -> str:
     """Who holds PATH's lock, as the holder wrote it; "unknown" if unreadable."""
     try:
-        return path.read_text().strip() or "unknown"
+        return path.read_text(encoding="utf-8").strip() or "unknown"
     except OSError:
         return "unknown"
 

@@ -76,6 +76,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from sessiontools import _private
 from sessiontools import settle_settings, window
 from sessiontools.settle_settings import UNKNOWN, Hard, Soft
 
@@ -159,7 +160,7 @@ def first_crossing(marks: Path | None, mark: int) -> bool:
     if marks is None:
         return False
     try:
-        marks.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(marks, parents=True, exist_ok=True)
         os.close(os.open(marks / str(mark), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     except OSError:
         return False

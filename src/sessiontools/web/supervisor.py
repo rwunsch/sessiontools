@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
+from sessiontools import _private
 from sessiontools.web import unixhttp
 from sessiontools.web.rooms import Room
 
@@ -146,7 +147,7 @@ class Supervisor:
     def start(self) -> None:
         """Start every room and the watcher."""
         unixhttp.private_dir(self.run_dir)
-        self.log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(self.log_dir, parents=True, exist_ok=True)
         with self._lock:
             for slot in self._slots.values():
                 self._spawn(slot)

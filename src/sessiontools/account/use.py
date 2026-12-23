@@ -136,6 +136,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
+from sessiontools import _private
 from sessiontools.account import keychain as kc
 from sessiontools.account import profile as pf
 from sessiontools.account import registry as reg
@@ -246,8 +247,8 @@ def claude_preflight(token: str, *, runner: PreflightRunner | None = None,
     with tempfile.TemporaryDirectory(prefix="account-preflight-") as root:
         cwd = os.path.join(root, "cwd")
         config = os.path.join(root, "claude-config")
-        os.mkdir(cwd, 0o700)
-        os.mkdir(config, 0o700)
+        _private.mkdir(cwd)
+        _private.mkdir(config)
         try:
             done = run(argv, preflight_env(token, config), cwd)
         except subprocess.TimeoutExpired:

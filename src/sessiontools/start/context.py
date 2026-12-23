@@ -58,6 +58,7 @@ import tempfile
 from collections.abc import Callable
 from typing import NamedTuple
 
+from sessiontools import _private
 from sessiontools.operator import short_host
 from sessiontools.start.errors import PROG, AuthoringError, ContextRefused
 from sessiontools.start.vendor import VENDORS
@@ -699,7 +700,7 @@ def write_agent_plugin_dir(path: str, agent_name: str, agent_file: str) -> str:
     never did, and the plugin route is how every seat ran before the add-dir
     half existed. Dropping them keeps the seat's hooks, MCP servers and
     permission mode exactly as they were; only the name changes."""
-    os.mkdir(path, 0o700)
+    _private.mkdir(path)
     try:
         os.chmod(path, 0o700)
         os.makedirs(os.path.join(path, ".claude-plugin"))

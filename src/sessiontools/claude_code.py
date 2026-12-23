@@ -159,7 +159,7 @@ def _read(path: Path, env: dict[str, str] | None = None,
     sidecar with a mark that counts, whose process is live, is `idle with
     children` (module docstring)."""
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict):

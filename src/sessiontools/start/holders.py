@@ -72,7 +72,6 @@ Only a measured live holder refuses.
 from __future__ import annotations
 
 import errno
-from sessionplatform import locks as fcntl
 import json
 import os
 import tempfile
@@ -82,6 +81,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from sessionplatform import locks as fcntl
+from sessiontools import _private
 from sessiontools import claude_code
 from sessiontools import procs as _procs
 from sessiontools.listing import fmt_duration
@@ -388,7 +389,7 @@ def locked(agent: str, environ: Mapping[str, str] | None = None,
     lock, _claim = claim_paths(agent, environ)
     fd = None
     try:
-        lock.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(lock.parent, parents=True, exist_ok=True)
         fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError as error:
         yield Locked(False, f"the lock file {lock} could not be opened ({error.strerror or error})")
@@ -477,7 +478,7 @@ def write_claim(agent: str, claim: Mapping, environ: Mapping[str, str] | None = 
     file and a rename, 0600, so a reader never sees half of one. Call it
     under `locked(agent)`. Raises OSError when it cannot be written."""
     _lock, path = claim_paths(agent, environ)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _private.make(path.parent, parents=True, exist_ok=True)
     data = {"v": CLAIM_VERSION, "agent": agent, **claim}
     fd, tmp = tempfile.mkstemp(prefix=f".{agent}.", suffix=".tmp", dir=path.parent)
     try:

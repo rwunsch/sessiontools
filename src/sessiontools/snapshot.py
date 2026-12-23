@@ -38,7 +38,6 @@ a state-dir file and serves it while it is young:
 from __future__ import annotations
 
 import errno
-from sessionplatform import locks as fcntl
 import json
 import math
 import os
@@ -50,6 +49,8 @@ from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any
 
+from sessionplatform import locks as fcntl
+from sessiontools import _private
 from sessiontools.claude_code import Session, mark_current
 from sessiontools.listing import Row
 from sessiontools.window import Fullness
@@ -203,7 +204,7 @@ def write(path: Path, found: list[Row], context: bool, started: float, finished:
             "rows": [row_to_wire(r) for r in found]}
     tmp = None
     try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(path.parent, parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".snapshot-", suffix=".tmp", dir=path.parent)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(body, fh)
@@ -263,7 +264,7 @@ def _locked(path: Path, wait: float):
     a waiter takes the lock at once and computes."""
     fd = None
     try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(path.parent, parents=True, exist_ok=True)
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError:
         yield False

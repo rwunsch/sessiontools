@@ -62,6 +62,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sessiontools import _private
+
 # --- the names: a rename is one line here --------------------------------------
 
 #: The settings tool the keys live under.
@@ -349,7 +351,7 @@ def _write_cache(cache: Path, data: dict) -> None:
     import json
     tmp = cache.with_name(f".{cache.name}.{os.getpid()}")
     try:
-        cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(cache.parent, parents=True, exist_ok=True)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(data))
@@ -478,7 +480,7 @@ def stamp_off(settle_dir: Path, paths: list[Path], started: float) -> bool:
     off = settle_dir / OFF
     tmp = settle_dir / f".{OFF}.{os.getpid()}"
     try:
-        settle_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _private.make(settle_dir, parents=True, exist_ok=True)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write("".join(f"{p}\n" for p in paths))

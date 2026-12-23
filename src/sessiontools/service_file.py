@@ -208,7 +208,7 @@ def read(name: str, env: Mapping[str, str] | None = None) -> dict | None:
     """NAME's file as a dict, for a status; None when it is absent, unreadable,
     not JSON, or not a JSON object. Never raises."""
     try:
-        data = json.loads(path(name, env).read_text())
+        data = json.loads(path(name, env).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None

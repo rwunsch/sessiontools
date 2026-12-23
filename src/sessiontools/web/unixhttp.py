@@ -31,6 +31,8 @@ import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
+from sessiontools import _private
+
 #: macOS sys/un.h: getsockopt(SOL_LOCAL=0, LOCAL_PEERCRED) gives a struct xucred.
 LOCAL_PEERCRED = 0x001
 #: The head of struct xucred: cr_version, cr_uid.
@@ -73,7 +75,7 @@ def private_dir(path: Path) -> None:
     made 0700; a symlink, another user's or a too-open one is refused."""
     path = Path(path)
     try:
-        path.mkdir(mode=0o700, parents=True)
+        _private.make(path, parents=True)
     except FileExistsError:
         pass
     st = os.lstat(path)

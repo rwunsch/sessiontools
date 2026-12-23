@@ -60,6 +60,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sessiontools import _private
 from sessiontools.window import WINDOWS
 
 SETTINGS_TOOL = "session"
@@ -308,7 +309,7 @@ def backups(environ: Mapping[str, str] | None = None) -> list[Path]:
 def _backup(data: bytes, environ: Mapping[str, str] | None, now: float) -> Path:
     d = state_dir(environ) / "backups"
     try:
-        d.mkdir(parents=True, exist_ok=True, mode=0o700)
+        _private.make(d, parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
         # Past the highest number this second already holds, never into a
         # gap the ring pruned: a reused name would sort as the oldest.
@@ -334,7 +335,7 @@ def _backup(data: bytes, environ: Mapping[str, str] | None, now: float) -> Path:
 
 def _log(environ: Mapping[str, str] | None, record: dict) -> None:
     d = state_dir(environ)
-    d.mkdir(parents=True, exist_ok=True, mode=0o700)
+    _private.make(d, parents=True, exist_ok=True)
     with open(d / "log.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(record, sort_keys=True) + "\n")
 

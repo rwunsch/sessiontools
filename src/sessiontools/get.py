@@ -83,7 +83,7 @@ def launch_value(row: Row, prop: str, env: Mapping[str, str] | None = None) -> s
     absent = GetError(f"session get: no {prop} recorded for {row.name} "
                       "(launched before it was recorded)", 2)
     try:
-        text = (settings.session_dir(row.session.id, env) / "launch" / "command").read_text()
+        text = (settings.session_dir(row.session.id, env) / "launch" / "command").read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         raise absent from None
     v = record.parse_command(text).get(prop)

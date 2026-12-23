@@ -37,6 +37,7 @@ import shlex
 import stat
 from collections.abc import MutableMapping
 
+from sessiontools import _private
 from sessiontools import settings as _settings
 from sessiontools.start.errors import EXIT_USAGE, LaunchError
 from sessiontools.start.vendor import split_rest
@@ -159,7 +160,7 @@ def write_message_file(text: str, token: str, environ=None) -> str:
     os.makedirs(os.path.dirname(root), mode=0o700, exist_ok=True)
     _settings.ensure_private_dir(root)
     directory = os.path.join(root, token)
-    os.mkdir(directory, 0o700)
+    _private.mkdir(directory)
     os.chmod(directory, 0o700)
     path = os.path.join(directory, MESSAGE_FILE)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)

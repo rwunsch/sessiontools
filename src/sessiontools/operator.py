@@ -198,7 +198,7 @@ def message_path(name: str, environ: Mapping[str, str] | None = None,
     environ = os.environ if environ is None else environ
     run = subprocess.run if run is None else run
     try:
-        result = run(["message", "path", name], capture_output=True, text=True,
+        result = run(["message", "path", name], capture_output=True, text=True, encoding="utf-8",
                      timeout=MESSAGE_PATH_TIMEOUT_S, env=dict(environ),
                      stdin=subprocess.DEVNULL, check=False)
     except FileNotFoundError:

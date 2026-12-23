@@ -153,7 +153,7 @@ def _hash_file(dest: Path, name: str) -> Path:
 def built_from(dest: Path, name: str) -> str | None:
     """The source hash binary NAME in DEST was built from, or None."""
     try:
-        return _hash_file(dest, name).read_text().strip() or None
+        return _hash_file(dest, name).read_text(encoding="utf-8").strip() or None
     except OSError:
         return None
 
@@ -200,7 +200,7 @@ def build(dest: Path | None = None, *, force: bool = False,
                 os.chmod(tmp, 0o755)
             for name in todo:
                 os.replace(os.path.join(stage, name), dest / name)
-                _hash_file(dest, name).write_text(source_hash(name) + "\n")
+                _hash_file(dest, name).write_text(source_hash(name) + "\n", encoding="utf-8")
     for name in SOURCES:
         out[name] = {"path": str(dest / name), "built": name in todo}
     return out

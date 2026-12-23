@@ -57,6 +57,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from sessiontools import _private
+
 LAYERS = ("template", "host", "agent", "seat", "session")
 #: The tools that read their settings through this cascade, named once.
 #: `session settings --help` lists them from here (its help was once a
@@ -809,7 +811,7 @@ def ensure_private_dir(path: str | Path) -> Path:
     missing). Returns the path."""
     directory = Path(path)
     try:
-        directory.mkdir(mode=0o700)
+        _private.make(directory)
     except FileExistsError:
         pass
     os.chmod(directory, 0o700)
@@ -1452,7 +1454,7 @@ def write_env_at_birth(session: Path, environ: Mapping[str, str],
         elif values:
             # 0700 dirs and a 0600 file, as `launch/`: it holds raw values (a
             # review finding on 8587f02).
-            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _private.make(target.parent, parents=True, exist_ok=True)
             fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps(values, indent=2, sort_keys=True) + "\n")

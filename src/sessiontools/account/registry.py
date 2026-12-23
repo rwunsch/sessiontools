@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
 
+from sessiontools import _private
 from sessiontools import settings
 from sessiontools.start.secrets import (
     SecretError,
@@ -144,7 +145,7 @@ def make_private_dirs(directory: str | os.PathLike) -> Path:
         here = here.parent
     for path in reversed(missing):
         try:
-            os.mkdir(path, 0o700)
+            _private.mkdir(path)
         except FileExistsError:
             continue                  # a racing writer made it: leave it as it is
         os.chmod(path, 0o700)         # mkdir's mode is cut by the umask
