@@ -37,6 +37,8 @@ a state-dir file and serves it while it is young:
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import errno
 import json
 import math
@@ -265,7 +267,7 @@ def _locked(path: Path, wait: float):
     fd = None
     try:
         _private.make(path.parent, parents=True, exist_ok=True)
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | _fileio.BINARY, 0o600)
     except OSError:
         yield False
         return

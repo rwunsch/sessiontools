@@ -39,6 +39,8 @@ No message, repr or exception text in this module carries a token value.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import errno
 import hashlib
 import hmac
@@ -294,7 +296,7 @@ def file_backend(ref: str) -> str:
     # is a file that passed: the path could be swapped between the check
     # and the open. O_NONBLOCK: a FIFO cannot hang it.
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | _fileio.NONBLOCK | _fileio.BINARY)
     except FileNotFoundError:
         raise SecretError(f"file:{ref} refused: no such file") from None
     except OSError as error:

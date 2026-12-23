@@ -50,6 +50,8 @@ backup, write or read-back failed; 5 settings.json unreadable.
 """
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import json
 import os
 import re
@@ -317,7 +319,7 @@ def _backup(data: bytes, environ: Mapping[str, str] | None, now: float) -> Path:
                 if _backup_order(p.name)[0] == stamp]
         n = max(held, default=0) + 1
         dest = d / (BACKUP_PREFIX + stamp + (f"-{n}" if n > 1 else ""))
-        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         ok = dest.read_bytes() == data

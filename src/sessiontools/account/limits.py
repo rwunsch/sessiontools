@@ -39,6 +39,8 @@ file is echoed but numbers, and an account name only when it is name-shaped.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import json
 import math
 import os
@@ -160,7 +162,7 @@ def read_limits(path: str | os.PathLike, now: float) -> st.Usage:
     # Opened without blocking and checked to be a regular file before any
     # read: a FIFO (or a device) at the path would otherwise hang `status`.
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(path, os.O_RDONLY | _fileio.NONBLOCK | _fileio.BINARY)
     except FileNotFoundError:
         return st.Usage(None, unavailable=f"no file at {path}")
     except OSError as error:

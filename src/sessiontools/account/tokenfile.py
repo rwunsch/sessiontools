@@ -35,6 +35,8 @@ or a fingerprint. Exit code 5 is a refused setting or file.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import os
 import shlex
 import tempfile
@@ -237,7 +239,7 @@ class TokenFile:
         token line. Else exit 5. O_NONBLOCK: a FIFO cannot hang it."""
         target = self.target
         try:
-            fd = os.open(target, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            fd = os.open(target, os.O_RDONLY | _fileio.NONBLOCK | _fileio.NOFOLLOW | _fileio.BINARY)
         except FileNotFoundError:
             raise TokenFileError(f"{self.describe()} does not exist: use does not create a "
                                  f"host's sign-in (check {SETTING_KEY})") from None

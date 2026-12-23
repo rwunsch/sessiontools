@@ -65,6 +65,8 @@ the park, or work done after it.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import argparse
 import contextlib
 import json
@@ -286,7 +288,7 @@ def write(record: Record, env: Mapping[str, str] | None = None) -> Path:
     tmp = path.with_name(f".{RECORD}.{os.getpid()}.tmp")
     body = json.dumps(record.to_dict(), indent=2) + "\n"
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(body)
         os.replace(tmp, path)

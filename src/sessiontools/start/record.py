@@ -75,6 +75,8 @@ clear. A miss is a later bug, not a reason to gold-plate this one.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import argparse
 import math
 import os
@@ -385,7 +387,7 @@ def git_ignore_state(path: str, environ: Mapping[str, str] | None = None) -> str
 
 
 def _write_new(path: str, text: str) -> None:
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
         os.fchmod(stream.fileno(), 0o600)
         stream.write(text)

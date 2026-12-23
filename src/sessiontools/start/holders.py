@@ -71,6 +71,8 @@ Only a measured live holder refuses.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import errno
 import json
 import os
@@ -390,7 +392,7 @@ def locked(agent: str, environ: Mapping[str, str] | None = None,
     fd = None
     try:
         _private.make(lock.parent, parents=True, exist_ok=True)
-        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT | _fileio.BINARY, 0o600)
     except OSError as error:
         yield Locked(False, f"the lock file {lock} could not be opened ({error.strerror or error})")
         return

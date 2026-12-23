@@ -125,6 +125,8 @@ a token's fingerprint (only the registry holds fingerprints).
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import json
 import os
 import subprocess
@@ -345,7 +347,7 @@ def write_backup(blob: bytes, directory: Path, at: datetime, *, suffix: str = ".
         while True:
             path = directory / (f"{stamp}{suffix}" if n == 1 else f"{stamp}-{n}{suffix}")
             try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
                 break
             except FileExistsError:
                 n += 1
@@ -388,7 +390,7 @@ def append_ledger(path: Path, row: Mapping[str, object]) -> None:
     """One JSON line, appended, the file created 0600 (its folder 0700)."""
     reg.make_private_dirs(path.parent)
     line = (json.dumps(dict(row), separators=(",", ":")) + "\n").encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _fileio.NOFOLLOW | _fileio.BINARY, 0o600)
     try:
         os.fchmod(fd, 0o600)
         os.write(fd, line)

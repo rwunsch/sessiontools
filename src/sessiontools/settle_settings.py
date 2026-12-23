@@ -55,6 +55,8 @@ settle hook imports it on every batch.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import math
 import os
 from collections.abc import Mapping
@@ -352,7 +354,7 @@ def _write_cache(cache: Path, data: dict) -> None:
     tmp = cache.with_name(f".{cache.name}.{os.getpid()}")
     try:
         _private.make(cache.parent, parents=True, exist_ok=True)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(data))
         os.replace(tmp, cache)
@@ -481,7 +483,7 @@ def stamp_off(settle_dir: Path, paths: list[Path], started: float) -> bool:
     tmp = settle_dir / f".{OFF}.{os.getpid()}"
     try:
         _private.make(settle_dir, parents=True, exist_ok=True)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write("".join(f"{p}\n" for p in paths))
         os.utime(tmp, (started - 1, started - 1))

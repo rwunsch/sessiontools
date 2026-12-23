@@ -74,6 +74,8 @@ loading a real agent.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import argparse
 import contextlib
 import errno
@@ -373,7 +375,7 @@ def probe(path: Path) -> bool:
     """True while some process holds PATH's flock. Opens without O_CREAT
     (no file: nobody holds it) and lets go at once."""
     try:
-        fd = os.open(path, os.O_RDONLY)
+        fd = os.open(path, os.O_RDONLY | _fileio.BINARY)
     except FileNotFoundError:
         return False
     try:

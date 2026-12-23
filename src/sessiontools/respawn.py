@@ -55,6 +55,8 @@ becomes tmux); 2 refused (usage included); 1 tmux could not be exec'd.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import argparse
 import os
 import re
@@ -480,7 +482,7 @@ def open_log(path: str) -> int:
     an act that kills its own caller leaves no other trace."""
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _fileio.NOFOLLOW | _fileio.BINARY, 0o600)
     except OSError as error:
         raise Refused(f"{path} cannot be written ({error.strerror or error}): --go refused, "
                       "the pane is untouched") from None

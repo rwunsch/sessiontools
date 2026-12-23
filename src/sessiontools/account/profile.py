@@ -32,6 +32,8 @@ user's home.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import json
 import os
 import re
@@ -80,7 +82,7 @@ def read_profile(home: str | os.PathLike | None = None) -> Profile:
     the file, never writes it."""
     path = profile_path(home)
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(path, os.O_RDONLY | _fileio.NONBLOCK | _fileio.BINARY)
     except FileNotFoundError:
         return Profile(None)
     except OSError as error:

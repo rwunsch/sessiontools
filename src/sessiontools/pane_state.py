@@ -49,6 +49,8 @@ shell is then work, the safe side.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import datetime
 import errno
 import math
@@ -419,7 +421,7 @@ def acquire(path: Path) -> int | None:
     descriptor (or dying, even by SIGKILL) drops it. OSError when the file
     cannot be opened at all."""
     _private.make(path.parent, parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | _fileio.BINARY, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as e:

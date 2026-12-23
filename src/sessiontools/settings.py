@@ -45,6 +45,8 @@ folders, and reads and writes nothing old. A hook says nothing (`quiet`).
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import errno
 import json
 import os
@@ -816,7 +818,7 @@ def ensure_private_dir(path: str | Path) -> Path:
         pass
     os.chmod(directory, 0o700)
     try:
-        fd = os.open(directory / ".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(directory / ".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
     except FileExistsError:
         return directory
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -1455,7 +1457,7 @@ def write_env_at_birth(session: Path, environ: Mapping[str, str],
             # 0700 dirs and a 0600 file, as `launch/`: it holds raw values (a
             # review finding on 8587f02).
             _private.make(target.parent, parents=True, exist_ok=True)
-            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps(values, indent=2, sort_keys=True) + "\n")
         for entry in read:

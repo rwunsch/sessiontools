@@ -44,6 +44,8 @@ script globs them) - and `execute` creates it exclusively.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import datetime
 import json
 import os
@@ -600,7 +602,7 @@ def agent_plugin_argv(vendor: str, agent: object, directory: str | None = None,
 
 def write_private_file(path: str, text: str) -> str:
     """Create `path` 0600, exclusively, and write `text`."""
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
     try:
         os.fchmod(handle, 0o600)
         with os.fdopen(handle, "w", encoding="utf-8") as stream:

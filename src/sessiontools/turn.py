@@ -35,6 +35,8 @@ writes a byte to stdout or stderr: a hook is never the reason a turn breaks.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import contextlib
 import json
 import math
@@ -142,7 +144,7 @@ def set_mark(payload: Mapping[str, Any], env: Mapping[str, str],
     at = time.time() if now is None else now
     tmp = path.with_name(f".{MARK}.{os.getpid()}.tmp")
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(body(at, payload))
         os.replace(tmp, path)

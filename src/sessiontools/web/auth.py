@@ -57,6 +57,8 @@ Stdlib only.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import base64
 import contextlib
 import hashlib
@@ -196,7 +198,7 @@ class Store:
     @contextlib.contextmanager
     def _locked(self) -> Iterator[None]:
         self.ensure()
-        fd = os.open(self.directory / LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fd = os.open(self.directory / LOCK_FILE, os.O_RDWR | os.O_CREAT | _fileio.NOFOLLOW | _fileio.BINARY, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             yield
@@ -233,7 +235,7 @@ class Store:
         tmp = self.directory / f".{name}.{os.getpid()}.tmp"
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tmp)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.NOFOLLOW | _fileio.BINARY, 0o600)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, sort_keys=True)

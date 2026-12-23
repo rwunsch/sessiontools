@@ -113,6 +113,8 @@ each is silence, never an error.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import contextlib
 import json
 import math
@@ -374,7 +376,7 @@ def mark_off(slot: Path, started: float) -> bool:
         return False
     off = slot / OFF
     try:
-        fd = os.open(off, os.O_WRONLY | os.O_CREAT, 0o600)
+        fd = os.open(off, os.O_WRONLY | os.O_CREAT | _fileio.BINARY, 0o600)
         os.close(fd)
         stamp = started - BACKDATE
         os.utime(off, (stamp, stamp))
@@ -463,7 +465,7 @@ def write_record(slot: Path, sound: Sound, pid: int, started: float,
             "mouth": str(mouth_dir(env))}
     tmp = slot / f".{path.name}.{os.getpid()}"
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(body) + "\n")
         stamp = started - BACKDATE
@@ -523,7 +525,7 @@ def _read_pgid(slot: Path) -> tuple[int, str] | None:
 
 def _write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as fh:
         fh.write(text)
     os.replace(tmp, path)
@@ -555,7 +557,7 @@ def play(slot: str | Path, file: str | Path, delay: float = 0.0, *,
             return None
         token = secrets.token_hex(8)
         try:
-            fd = os.open(slot / TOKEN, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(slot / TOKEN, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.BINARY, 0o600)
         except FileExistsError:
             return None
         with os.fdopen(fd, "w", encoding="ascii") as fh:
@@ -884,7 +886,7 @@ def _write_cache(path: Path, body: Mapping[str, Any]) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _fileio.BINARY, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(body) + "\n")
         os.replace(tmp, path)
@@ -990,7 +992,7 @@ def _pid_live(path: Path) -> bool:
     cannot hang the hook; the fstat of that descriptor decides the kind. A
     link is followed, as the engine's `pidFileLive` does."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | _fileio.NONBLOCK | _fileio.BINARY)
     except FileNotFoundError:
         return False
     except OSError:

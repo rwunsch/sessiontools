@@ -69,6 +69,8 @@ error line. A slow, missing or unreadable read is silence.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import json
 import os
 import sys
@@ -161,7 +163,7 @@ def first_crossing(marks: Path | None, mark: int) -> bool:
         return False
     try:
         _private.make(marks, parents=True, exist_ok=True)
-        os.close(os.open(marks / str(mark), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        os.close(os.open(marks / str(mark), os.O_CREAT | os.O_EXCL | os.O_WRONLY | _fileio.BINARY, 0o600))
     except OSError:
         return False
     return True

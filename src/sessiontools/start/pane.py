@@ -31,6 +31,8 @@ starts a fresh seat from the line. Three things live here:
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import os
 import secrets
 import shlex
@@ -163,7 +165,7 @@ def write_message_file(text: str, token: str, environ=None) -> str:
     _private.mkdir(directory)
     os.chmod(directory, 0o700)
     path = os.path.join(directory, MESSAGE_FILE)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _fileio.NOFOLLOW | _fileio.BINARY, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(text)
     return path
@@ -205,7 +207,7 @@ def read_message_file(path: str) -> str:
                           f"other (mode {stat.S_IMODE(info.st_mode):04o}); it must be 0600",
                           code=EXIT_USAGE)
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | _fileio.NOFOLLOW | _fileio.BINARY)
         with os.fdopen(fd, encoding="utf-8") as handle:
             return handle.read()
     except (OSError, UnicodeDecodeError) as error:

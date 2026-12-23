@@ -53,6 +53,8 @@ part-way (the receipt says what moved); 2 usage.
 
 from __future__ import annotations
 
+from sessiontools import _fileio
+
 import argparse
 import errno
 import json
@@ -342,7 +344,7 @@ def _lock_held(path: Path) -> str:
     created or written."""
     from sessionplatform import locks as fcntl
     try:
-        fd = os.open(path, os.O_RDONLY)
+        fd = os.open(path, os.O_RDONLY | _fileio.BINARY)
     except FileNotFoundError:
         return NOT_LOADED
     except OSError:
