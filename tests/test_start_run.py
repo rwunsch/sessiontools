@@ -235,6 +235,17 @@ def test_windows_runs_the_script_in_git_bash_and_a_finished_session_keeps_its_fi
     assert all(os.path.exists(item.path) for item in plan.files)
 
 
+def test_a_systemexit_before_the_handover_still_takes_the_files(tmp_path, monkeypatch):
+    # Only the SystemExit that ends a finished Windows session keeps the files.
+    # One from anything earlier (naming the window, say) is a launch that never
+    # happened: the files, the secret file among them, must go.
+    plan = plan_for(tmp_path, "start:\n  context:\n    system-prompt:\n      - echo hi\n")
+    monkeypatch.setattr(run, "name_own_window", lambda *a, **k: sys.exit(3))
+    with pytest.raises(SystemExit):
+        run.execute(plan)
+    assert all(not os.path.exists(item.path) for item in plan.files)
+
+
 def test_no_git_bash_on_windows_is_a_launch_error_that_takes_its_files(tmp_path, monkeypatch):
     from sessionplatform import shell
     plan = plan_for(tmp_path, "start:\n  context:\n    system-prompt:\n      - echo hi\n")

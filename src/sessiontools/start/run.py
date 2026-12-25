@@ -269,6 +269,7 @@ def execute(plan: LaunchPlan) -> None:
     # sessionplatform, and must still import what reaches this module
     from sessionplatform import shell
     written = write_files(plan)
+    handed_over = False     # set just before replace_process: only ITS SystemExit keeps the files
     try:
         name_own_window(plan.agent, plan.vendor)
         report_generator_failures(plan)
@@ -279,6 +280,7 @@ def execute(plan: LaunchPlan) -> None:
             # On Windows there is no exec: replace_process runs the script and ends
             # this process with its exit code (SystemExit), which is a finished
             # launch, not a failed one: its files stay (below).
+            handed_over = True
             shell.replace_process([shell.bash(), "-c", plan.script], script_environ(plan))
         except shell.NoBash as error:
             raise LaunchError(str(error)) from error
@@ -288,6 +290,8 @@ def execute(plan: LaunchPlan) -> None:
         # that did not happen, and its files go like any other failure's.
         raise LaunchError("exec returned without replacing the process")
     except SystemExit:
+        if not handed_over:     # a SystemExit from before the handover: no launch happened
+            discard_files(written)
         raise   # Windows: the session ran and ended; its files are its record
     except BaseException:
         discard_files(written)
