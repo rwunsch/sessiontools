@@ -325,7 +325,59 @@ def _usage_sum(u: dict) -> object:
             + (u.get("cache_read_input_tokens") or 0))
 
 
-def scan(path: Path) -> Usage:
+class _Fold:
+    """The running state of `scan`'s fold: fed line by line, kept between
+    calls by the scan cache (below)."""
+
+    __slots__ = ("last", "model", "peak", "rows", "used")
+
+    def __init__(self, used: int = 0, peak: int = 0, rows: int = 0,
+                 model: str | None = None, last: str | None = None) -> None:
+        self.used, self.peak, self.rows, self.model, self.last = used, peak, rows, model, last
+
+    def copy(self) -> _Fold:
+        return _Fold(self.used, self.peak, self.rows, self.model, self.last)
+
+    def feed(self, line: str) -> None:
+        if '"usage"' not in line and '"model"' not in line:
+            return              # a JSON key is always quoted: cheap pre-check
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            return
+        msg = obj.get("message") if isinstance(obj, dict) else None
+        if not isinstance(msg, dict):
+            return
+        m = msg.get("model")
+        real = isinstance(m, str) and bool(m.strip()) and m.strip() != SYNTHETIC_MODEL
+        if real:
+            self.model = m.strip()
+        u = msg.get("usage")
+        if not u or not isinstance(u, dict):
+            return
+        try:
+            s = _usage_sum(u)
+        except TypeError:
+            return
+        if not isinstance(s, int | float) or not math.isfinite(s):
+            return              # all-string counts concatenate; NaN/Infinity parse
+        self.used = int(s)
+        self.rows += 1
+        self.peak = max(self.peak, self.used)
+        if real:                # a <synthetic> row is no API request
+            self.last = iso_utc(obj.get("timestamp"))
+
+    def usage(self) -> Usage:
+        return Usage(used=self.used, peak=self.peak, model=self.model,
+                     usage_rows=self.rows, last_request_at=self.last)
+
+
+def _feed_bytes(fold: _Fold, data: bytes) -> None:
+    for raw in data.splitlines():
+        fold.feed(raw.decode("utf-8", errors="replace"))
+
+
+def scan(path: Path, cache_dir: Path | None = None) -> Usage:
     """Fold a transcript: the last usage row's sum is `used`, the largest is
     `peak`, the last real model id is `model`, and the timestamp of the last
     usage row with a REAL model id is `last_request_at` (a `<synthetic>`
@@ -340,40 +392,84 @@ def scan(path: Path) -> Usage:
     "no data" from "~0 tokens". A bad `timestamp` never skips its row: the
     row still sets `used`, and `last_request_at` is None until a later row
     carries a good one.
+
+    THE SCAN CACHE. With `cache_dir`, the fold's state is kept there per
+    transcript, with the byte offset it reached (always just past a newline).
+    A transcript only grows, so the next scan reads only what was appended:
+    a busy host's listing read every transcript whole, gigabytes, each time
+    (2026-12-28: ~3.5 GB, 6-9 s of a core per `session list`). The kept
+    state is used only while the file is the same file (device and inode),
+    at least as long, and still holds the same bytes just before the offset;
+    else the transcript is read whole again. A cache that cannot be read or
+    written only costs this call the whole read. An unterminated last line
+    is folded into the answer but never into the kept state.
     """
-    used = peak = rows = 0
-    model: str | None = None
-    last: str | None = None
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if '"usage"' not in line and '"model"' not in line:
-                continue            # a JSON key is always quoted: cheap pre-check
-            try:
-                obj = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            msg = obj.get("message") if isinstance(obj, dict) else None
-            if not isinstance(msg, dict):
-                continue
-            m = msg.get("model")
-            real = isinstance(m, str) and bool(m.strip()) and m.strip() != SYNTHETIC_MODEL
-            if real:
-                model = m.strip()
-            u = msg.get("usage")
-            if not u or not isinstance(u, dict):
-                continue
-            try:
-                s = _usage_sum(u)
-            except TypeError:
-                continue
-            if not isinstance(s, int | float) or not math.isfinite(s):
-                continue            # all-string counts concatenate; NaN/Infinity parse
-            used = int(s)
-            rows += 1
-            peak = max(peak, used)
-            if real:                # a <synthetic> row is no API request
-                last = iso_utc(obj.get("timestamp"))
-    return Usage(used=used, peak=peak, model=model, usage_rows=rows, last_request_at=last)
+    if cache_dir is None:
+        fold = _Fold()
+        with open(path, "rb") as f:
+            for raw in f:
+                fold.feed(raw.decode("utf-8", errors="replace"))
+        return fold.usage()
+    return _scan_cached(Path(path), Path(cache_dir))
+
+
+_TAIL_CHECK = 64        # bytes before the kept offset that must still match
+
+
+def _cache_file(cache_dir: Path, path: Path) -> Path:
+    import hashlib
+    return cache_dir / (hashlib.sha1(str(path).encode()).hexdigest() + ".json")
+
+
+def _scan_cached(path: Path, cache_dir: Path) -> Usage:
+    cf = _cache_file(cache_dir, path)
+    with open(path, "rb") as f:
+        st = os.fstat(f.fileno())
+        fold, offset = _Fold(), 0
+        try:
+            kept = json.loads(cf.read_text())
+            if (kept.get("v") == 1 and kept["dev"] == st.st_dev and kept["ino"] == st.st_ino
+                    and 0 < kept["offset"] <= st.st_size):
+                n = min(_TAIL_CHECK, kept["offset"])
+                f.seek(kept["offset"] - n)
+                if f.read(n).hex() == kept["tail"]:
+                    fold = _Fold(*kept["fold"])
+                    offset = kept["offset"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        f.seek(offset)
+        data = f.read()
+    cut = data.rfind(b"\n") + 1           # the complete lines; 0 when there are none
+    _feed_bytes(fold, data[:cut])
+    new_offset = offset + cut
+    if cut:
+        tail = data[max(0, cut - _TAIL_CHECK):cut]
+        if len(tail) < _TAIL_CHECK and offset:   # the check reaches back past this read
+            with open(path, "rb") as f:
+                n = min(_TAIL_CHECK, new_offset)
+                f.seek(new_offset - n)
+                tail = f.read(n)
+        _write_cache(cf, {"v": 1, "dev": st.st_dev, "ino": st.st_ino, "offset": new_offset,
+                          "tail": tail.hex(),
+                          "fold": [fold.used, fold.peak, fold.rows, fold.model, fold.last]})
+    rest = data[cut:]
+    if rest:                                    # an unterminated last line: counted now only
+        answer = fold.copy()
+        _feed_bytes(answer, rest)
+        return answer.usage()
+    return fold.usage()
+
+
+def _write_cache(cf: Path, record: dict) -> None:
+    import tempfile
+    try:
+        cf.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=cf.parent, prefix=".scan-")
+        with os.fdopen(fd, "w") as out:
+            json.dump(record, out)
+        os.replace(tmp, cf)
+    except OSError:
+        pass
 
 
 def normalize_model(model: str) -> str:
@@ -422,6 +518,22 @@ def resolve_window(model: str | None, used: int | None,
     return window
 
 
+SCAN_CACHE_ENV = "SESSION_SCAN_CACHE"
+
+
+def _scan_cache_dir(env: Mapping[str, str] | None) -> Path | None:
+    """Where `of()` keeps the scan cache: `<state>/window/`, or nowhere when
+    `$SESSION_SCAN_CACHE` is `0` or the state dir cannot be found."""
+    e = os.environ if env is None else env
+    if e.get(SCAN_CACHE_ENV, "").strip() == "0":
+        return None
+    try:
+        from sessiontools import settings
+        return settings.state_root(e) / "window"
+    except Exception:  # noqa: BLE001 - no cache only costs the whole read
+        return None
+
+
 def of(session_id: str, cwd: str | None,
        env: Mapping[str, str] | None = None) -> Fullness:
     """The Fullness of one session. Never raises: a seat whose transcript
@@ -430,7 +542,7 @@ def of(session_id: str, cwd: str | None,
         path = transcript_path(cwd, session_id, env)
         if path is None:
             return UNKNOWN
-        u = scan(path)
+        u = scan(path, cache_dir=_scan_cache_dir(env))
         if u.usage_rows == 0:
             return UNKNOWN
         window = resolve_window(u.model, u.used, env)

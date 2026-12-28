@@ -9,6 +9,17 @@ stamps this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`session list` reads only what a transcript added since last time.**
+  The CONTEXT column read every seat's whole transcript on each listing:
+  on a host with long sessions that was gigabytes and several seconds of
+  a core, and a sidebar and Talk ask about every 10 s. The fold's state is
+  now kept per transcript in `<state>/window/`, with the offset it
+  reached, and the next listing reads only the appended lines. A
+  transcript that was replaced, cut or rewritten is read whole again.
+  `SESSION_SCAN_CACHE=0` turns the cache off.
+
 ## [0.4.0] - 2026-11-15
 
 ### Added
